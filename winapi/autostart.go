@@ -9,13 +9,13 @@ import (
 
 var (
 	ModAdvapi32          = syscall.NewLazyDLL("advapi32.dll")
-	ProcRegOpenKeyExW     = ModAdvapi32.NewProc("RegOpenKeyExW")
-	ProcRegSetValueExW    = ModAdvapi32.NewProc("RegSetValueExW")
-	ProcRegDeleteValueW   = ModAdvapi32.NewProc("RegDeleteValueW")
-	ProcRegQueryValueExW  = ModAdvapi32.NewProc("RegQueryValueExW")
-	ProcRegCloseKey       = ModAdvapi32.NewProc("RegCloseKey")
-	ProcAttachConsole     = ModKernel32.NewProc("AttachConsole")
-	ProcGetStdHandle      = ModKernel32.NewProc("GetStdHandle")
+	ProcRegOpenKeyExW    = ModAdvapi32.NewProc("RegOpenKeyExW")
+	ProcRegSetValueExW   = ModAdvapi32.NewProc("RegSetValueExW")
+	ProcRegDeleteValueW  = ModAdvapi32.NewProc("RegDeleteValueW")
+	ProcRegQueryValueExW = ModAdvapi32.NewProc("RegQueryValueExW")
+	ProcRegCloseKey      = ModAdvapi32.NewProc("RegCloseKey")
+	ProcAttachConsole    = ModKernel32.NewProc("AttachConsole")
+	ProcGetStdHandle     = ModKernel32.NewProc("GetStdHandle")
 )
 
 const (

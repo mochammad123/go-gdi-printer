@@ -97,7 +97,7 @@ func DeployToPermanentDirectory() (string, error) {
 	if _, err := os.Stat(srcCfg); err == nil {
 		_ = copyFile(srcCfg, targetCfg)
 	} else if _, err := os.Stat(targetCfg); os.IsNotExist(err) {
-		defaultCfg := []byte("{\n  \"port\": 8080,\n  \"default_printer\": \"\"\n}\n")
+		defaultCfg := []byte("{\n  \"port\": 8367,\n  \"default_printer\": \"\"\n}\n")
 		_ = os.WriteFile(targetCfg, defaultCfg, 0644)
 	}
 
@@ -202,4 +202,3 @@ func EnsureShortcuts() {
 		}
 	}
 }
-

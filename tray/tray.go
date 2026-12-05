@@ -2,11 +2,13 @@ package tray
 
 import (
 	"fmt"
-	"os/exec"
 	"runtime"
 	"sync"
 	"syscall"
 	"unsafe"
+
+	"print-service/config"
+	"print-service/winapi"
 )
 
 var (
@@ -36,6 +38,8 @@ var (
 
 	procGetModuleHandleW = modKernel.NewProc("GetModuleHandleW")
 	procGetConsoleWindow = modKernel.NewProc("GetConsoleWindow")
+	procOpenDesktopW     = modUser32.NewProc("OpenDesktopW")
+	procSetThreadDesktop = modUser32.NewProc("SetThreadDesktop")
 )
 
 const (
@@ -74,12 +78,12 @@ const (
 	ID_MENU_GUI            = 2000
 	ID_MENU_HEADER_STATUS  = 2001
 	ID_MENU_HEADER_PRINTER = 2002
-	ID_MENU_BROWSER        = 2003
-	ID_MENU_OPEN_TEMPLATES = 2004
-	ID_MENU_TOGGLE_CONSOLE = 2005
-	ID_MENU_ADD_TEMPLATE   = 2006
-	ID_MENU_EXIT           = 2007
-	ID_MENU_PREVIEW        = 2008
+	ID_MENU_OPEN_TEMPLATES = 2003
+	ID_MENU_TOGGLE_CONSOLE = 2004
+	ID_MENU_ADD_TEMPLATE   = 2005
+	ID_MENU_EXIT           = 2006
+	ID_MENU_UNINSTALL      = 2007
+	ID_MENU_HEADER_ENV     = 2008
 )
 
 type NOTIFYICONDATAW struct {
@@ -153,6 +157,14 @@ var (
 	activeTrayMu  sync.RWMutex
 )
 
+// envChip returns " [STAGING]" untuk build staging; production tidak diberi indikator apa pun
+func envChip() string {
+	if config.IsStagingBuild() {
+		return " [STAGING]"
+	}
+	return ""
+}
+
 func registerTrayClass() {
 	hInst, _, _ := procGetModuleHandleW.Call(0)
 	trayClassName, _ = syscall.UTF16PtrFromString("PrintServiceTrayWindowClass")
@@ -183,21 +195,17 @@ func registerTrayClass() {
 				switch cmdId {
 				case ID_MENU_GUI:
 					app.ShowControlPanel()
-				case ID_MENU_PREVIEW:
-					if app.Callbacks.OnOpenPreview != nil {
-						go app.Callbacks.OnOpenPreview()
-					}
-				case ID_MENU_BROWSER:
-					app.openBrowser()
 				case ID_MENU_OPEN_TEMPLATES:
 					app.openTemplates()
 				case ID_MENU_ADD_TEMPLATE:
 					if app.Gui != nil {
 						app.Gui.onAddTemplateClicked()
 					}
-				case ID_MENU_TOGGLE_CONSOLE:
-					app.toggleConsole()
-				case ID_MENU_EXIT:
+			case ID_MENU_TOGGLE_CONSOLE:
+				app.toggleConsole()
+			case ID_MENU_UNINSTALL:
+				app.onUninstallClicked()
+			case ID_MENU_EXIT:
 					if app.OnExit != nil {
 						go app.OnExit()
 					}
@@ -256,9 +264,7 @@ func StartTray(port int, defaultPrinter string, cb GuiCallbacks, onExit func()) 
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 
-		// Pastikan thread terhubung ke desktop interaktif pengguna "Default" (agar icon muncul di taskbar fisik pengguna)
-		procOpenDesktopW := modUser32.NewProc("OpenDesktopW")
-		procSetThreadDesktop := modUser32.NewProc("SetThreadDesktop")
+		// Pastikan thread terhubung ke desktop interaktif pengguna "Default"
 		defDeskName, _ := syscall.UTF16PtrFromString("Default")
 		hDesk, _, _ := procOpenDesktopW.Call(
 			uintptr(unsafe.Pointer(defDeskName)),
@@ -283,7 +289,7 @@ func StartTray(port int, defaultPrinter string, cb GuiCallbacks, onExit func()) 
 		}
 		app.Hwnd = hwnd
 
-		// Siapkan Tray Icon dari custom apple-touch-icon.png
+		// Siapkan Tray Icon dari custom icon.png
 		hIcon, err := LoadDefaultIcon()
 		if err != nil || hIcon == 0 {
 			hIcon, _, _ = procLoadIconW.Call(0, uintptr(IDI_APPLICATION))
@@ -296,12 +302,16 @@ func StartTray(port int, defaultPrinter string, cb GuiCallbacks, onExit func()) 
 		app.Nid.UCallbackMessage = WM_TRAYCALLBACK
 		app.Nid.HIcon = hIcon
 
-		tip := fmt.Sprintf("Print Service (Online :%d)", port)
+		tip := fmt.Sprintf("Print Service%s (Online :%d)", envChip(), port)
 		copy(app.Nid.SzTip[:], syscall.StringToUTF16(tip))
 
 		// Balloon Notification saat service aktif
-		copy(app.Nid.SzInfoTitle[:], syscall.StringToUTF16("Print Service Online"))
+		balloonTitle := fmt.Sprintf("Print Service Online%s", envChip())
+		copy(app.Nid.SzInfoTitle[:], syscall.StringToUTF16(balloonTitle))
 		balloonMsg := fmt.Sprintf("Service berjalan di http://localhost:%d\nPrinter: %s\nKlik icon untuk membuka Control Panel", port, defaultPrinter)
+		if config.IsStagingBuild() {
+			balloonMsg = fmt.Sprintf("Service berjalan di http://localhost:%d\nEnvironment: %s\nPrinter: %s\nKlik icon untuk membuka Control Panel", port, config.BuildEnvironment, defaultPrinter)
+		}
 		copy(app.Nid.SzInfo[:], syscall.StringToUTF16(balloonMsg))
 		app.Nid.DwInfoFlags = NIIF_INFO
 
@@ -364,7 +374,7 @@ func (t *TrayApp) UpdatePrinter(printerName string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.PrinterName = printerName
-	tip := fmt.Sprintf("Print Service (:%d) - %s", t.Port, printerName)
+	tip := fmt.Sprintf("Print Service%s (:%d) - %s", envChip(), t.Port, printerName)
 	if len(tip) > 120 {
 		tip = tip[:120]
 	}
@@ -381,7 +391,7 @@ func (t *TrayApp) UpdatePort(newPort int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.Port = newPort
-	tip := fmt.Sprintf("Print Service (Online :%d) - %s", newPort, t.PrinterName)
+	tip := fmt.Sprintf("Print Service%s (Online :%d) - %s", envChip(), newPort, t.PrinterName)
 	if len(tip) > 120 {
 		tip = tip[:120]
 	}
@@ -407,9 +417,15 @@ func (t *TrayApp) showContextMenu() {
 	}
 	defer procDestroyMenu.Call(hMenu)
 
-	statusStr := fmt.Sprintf("Print Service (Online :%d)", t.Port)
+	statusStr := fmt.Sprintf("Print Service%s (Online :%d)", envChip(), t.Port)
 	statusW, _ := syscall.UTF16PtrFromString(statusStr)
 	procAppendMenuW.Call(hMenu, uintptr(MF_DISABLED|MF_GRAYED), uintptr(ID_MENU_HEADER_STATUS), uintptr(unsafe.Pointer(statusW)))
+
+	// Indikator environment: hanya untuk build staging (production tanpa indikator)
+	if config.IsStagingBuild() {
+		envW, _ := syscall.UTF16PtrFromString("Environment: STAGING")
+		procAppendMenuW.Call(hMenu, uintptr(MF_DISABLED|MF_GRAYED), uintptr(ID_MENU_HEADER_ENV), uintptr(unsafe.Pointer(envW)))
+	}
 
 	prnStr := "Printer: " + t.PrinterName
 	if len(prnStr) > 36 {
@@ -422,23 +438,15 @@ func (t *TrayApp) showContextMenu() {
 	procAppendMenuW.Call(hMenu, uintptr(MF_SEPARATOR), 0, 0)
 
 	// Delphi-style Native Control Panel
-	guiW, _ := syscall.UTF16PtrFromString("🖥️ Buka Control Panel (Windows)")
+	guiW, _ := syscall.UTF16PtrFromString("Buka Control Panel")
 	procAppendMenuW.Call(hMenu, uintptr(MF_STRING), uintptr(ID_MENU_GUI), uintptr(unsafe.Pointer(guiW)))
 
-	// FastReport Native Windows Preview
-	prevW, _ := syscall.UTF16PtrFromString("👁️ FastReport Print Preview (Windows)")
-	procAppendMenuW.Call(hMenu, uintptr(MF_STRING), uintptr(ID_MENU_PREVIEW), uintptr(unsafe.Pointer(prevW)))
-
-	// Web Dashboard link
-	browserW, _ := syscall.UTF16PtrFromString("🌐 Buka Web Dashboard (Browser)")
-	procAppendMenuW.Call(hMenu, uintptr(MF_STRING), uintptr(ID_MENU_BROWSER), uintptr(unsafe.Pointer(browserW)))
-
 	// Buka Folder Template
-	tmplW, _ := syscall.UTF16PtrFromString("📂 Buka Folder Template")
+	tmplW, _ := syscall.UTF16PtrFromString("Buka Folder Template")
 	procAppendMenuW.Call(hMenu, uintptr(MF_STRING), uintptr(ID_MENU_OPEN_TEMPLATES), uintptr(unsafe.Pointer(tmplW)))
 
 	// Tambah / Upload Template
-	addTmplW, _ := syscall.UTF16PtrFromString("➕ Tambah / Upload Template (.json)")
+	addTmplW, _ := syscall.UTF16PtrFromString("Tambah / Upload Template (.json)")
 	procAppendMenuW.Call(hMenu, uintptr(MF_STRING), uintptr(ID_MENU_ADD_TEMPLATE), uintptr(unsafe.Pointer(addTmplW)))
 
 	// Separator
@@ -454,6 +462,10 @@ func (t *TrayApp) showContextMenu() {
 
 	// Separator
 	procAppendMenuW.Call(hMenu, uintptr(MF_SEPARATOR), 0, 0)
+
+	// Uninstall
+	uninstallW, _ := syscall.UTF16PtrFromString("Uninstall...")
+	procAppendMenuW.Call(hMenu, uintptr(MF_STRING), uintptr(ID_MENU_UNINSTALL), uintptr(unsafe.Pointer(uninstallW)))
 
 	// Exit
 	exitW, _ := syscall.UTF16PtrFromString("Keluar / Stop Service")
@@ -520,14 +532,35 @@ func (t *TrayApp) ShowConsole() {
 	t.ConsoleShown = true
 }
 
-func (t *TrayApp) openBrowser() {
-	url := fmt.Sprintf("http://localhost:%d/dashboard", t.Port)
-	_ = exec.Command("cmd", "/c", "start", url).Start()
-}
-
 func (t *TrayApp) openTemplates() {
 	if t.Callbacks.OnOpenTemplateFolder != nil {
 		t.Callbacks.OnOpenTemplateFolder()
 	}
 }
 
+func (t *TrayApp) onUninstallClicked() {
+	if !winapi.ConfirmUninstall() {
+		return
+	}
+	if t.Callbacks.OnUninstall != nil {
+		if err := t.Callbacks.OnUninstall(); err != nil && t.Gui != nil {
+			t.Gui.showMessageBox(fmt.Sprintf("Gagal uninstall:\n%v", err), "Error Uninstall", MB_OK|MB_ICONERROR)
+		}
+	}
+}
+
+// BringNativeGuiToFront finds and activates any existing GUI window on the desktop
+func BringNativeGuiToFront() bool {
+	clsW, _ := syscall.UTF16PtrFromString("KnittoPrintServiceGuiWindowClass")
+	titleW, _ := syscall.UTF16PtrFromString(fmt.Sprintf("Knitto Print Service%s - Control Panel", envChip()))
+	hwnd, _, _ := procFindWindowW.Call(uintptr(unsafe.Pointer(clsW)), uintptr(unsafe.Pointer(titleW)))
+	if hwnd == 0 {
+		hwnd, _, _ = procFindWindowW.Call(uintptr(unsafe.Pointer(clsW)), 0)
+	}
+	if hwnd != 0 {
+		procShowWindow.Call(hwnd, uintptr(SW_SHOW))
+		procSetForegroundWindow.Call(hwnd)
+		return true
+	}
+	return false
+}

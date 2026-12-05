@@ -18,43 +18,46 @@ var (
 	ProcSetDefaultPrinterW  = ModWinspool.NewProc("SetDefaultPrinterW")
 	ProcEnumPrintersW       = ModWinspool.NewProc("EnumPrintersW")
 	ProcOpenPrinterW        = ModWinspool.NewProc("OpenPrinterW")
+	ProcGetPrinterW         = ModWinspool.NewProc("GetPrinterW")
 	ProcClosePrinter        = ModWinspool.NewProc("ClosePrinter")
 	ProcDocumentPropertiesW = ModWinspool.NewProc("DocumentPropertiesW")
 	ProcStartDocPrinterW    = ModWinspool.NewProc("StartDocPrinterW")
-	ProcStartPagePrinterW   = ModWinspool.NewProc("StartPagePrinterW")
+	ProcStartPagePrinter    = ModWinspool.NewProc("StartPagePrinter")
 	ProcWritePrinter        = ModWinspool.NewProc("WritePrinter")
-	ProcEndPagePrinterW     = ModWinspool.NewProc("EndPagePrinterW")
-	ProcEndDocPrinterW      = ModWinspool.NewProc("EndDocPrinterW")
+	ProcEndPagePrinter      = ModWinspool.NewProc("EndPagePrinter")
+	ProcEndDocPrinter       = ModWinspool.NewProc("EndDocPrinter")
 
-	ProcCreateDCW          = ModGdi32.NewProc("CreateDCW")
-	ProcDeleteDC           = ModGdi32.NewProc("DeleteDC")
-	ProcStartDocW          = ModGdi32.NewProc("StartDocW")
-	ProcEndDoc             = ModGdi32.NewProc("EndDoc")
-	ProcStartPage          = ModGdi32.NewProc("StartPage")
-	ProcEndPage            = ModGdi32.NewProc("EndPage")
-	ProcGetDeviceCaps      = ModGdi32.NewProc("GetDeviceCaps")
-	ProcSetBkMode          = ModGdi32.NewProc("SetBkMode")
-	ProcSetBkColor         = ModGdi32.NewProc("SetBkColor")
-	ProcSetTextColor       = ModGdi32.NewProc("SetTextColor")
-	ProcCreateFontW        = ModGdi32.NewProc("CreateFontW")
-	ProcSelectObject       = ModGdi32.NewProc("SelectObject")
-	ProcDeleteObject       = ModGdi32.NewProc("DeleteObject")
-	ProcTextOutW           = ModGdi32.NewProc("TextOutW")
-	ProcSetTextAlign       = ModGdi32.NewProc("SetTextAlign")
-	ProcMoveToEx           = ModGdi32.NewProc("MoveToEx")
-	ProcLineTo             = ModGdi32.NewProc("LineTo")
-	ProcCreatePen          = ModGdi32.NewProc("CreatePen")
-	ProcCreateSolidBrush   = ModGdi32.NewProc("CreateSolidBrush")
-	ProcGetStockObject     = ModGdi32.NewProc("GetStockObject")
-	ProcStretchDIBits      = ModGdi32.NewProc("StretchDIBits")
-	ProcCreateCompatibleDC = ModGdi32.NewProc("CreateCompatibleDC")
-	ProcCreateDIBSection   = ModGdi32.NewProc("CreateDIBSection")
-	ProcRectangle          = ModGdi32.NewProc("Rectangle")
+	ProcCreateDCW              = ModGdi32.NewProc("CreateDCW")
+	ProcDeleteDC               = ModGdi32.NewProc("DeleteDC")
+	ProcStartDocW              = ModGdi32.NewProc("StartDocW")
+	ProcEndDoc                 = ModGdi32.NewProc("EndDoc")
+	ProcStartPage              = ModGdi32.NewProc("StartPage")
+	ProcEndPage                = ModGdi32.NewProc("EndPage")
+	ProcGetDeviceCaps          = ModGdi32.NewProc("GetDeviceCaps")
+	ProcSetBkMode              = ModGdi32.NewProc("SetBkMode")
+	ProcSetBkColor             = ModGdi32.NewProc("SetBkColor")
+	ProcSetTextColor           = ModGdi32.NewProc("SetTextColor")
+	ProcCreateFontW            = ModGdi32.NewProc("CreateFontW")
+	ProcSelectObject           = ModGdi32.NewProc("SelectObject")
+	ProcDeleteObject           = ModGdi32.NewProc("DeleteObject")
+	ProcTextOutW               = ModGdi32.NewProc("TextOutW")
+	ProcSetTextAlign           = ModGdi32.NewProc("SetTextAlign")
+	ProcMoveToEx               = ModGdi32.NewProc("MoveToEx")
+	ProcLineTo                 = ModGdi32.NewProc("LineTo")
+	ProcCreatePen              = ModGdi32.NewProc("CreatePen")
+	ProcCreateSolidBrush       = ModGdi32.NewProc("CreateSolidBrush")
+	ProcGetStockObject         = ModGdi32.NewProc("GetStockObject")
+	ProcStretchDIBits          = ModGdi32.NewProc("StretchDIBits")
+	ProcCreateCompatibleDC     = ModGdi32.NewProc("CreateCompatibleDC")
+	ProcCreateDIBSection       = ModGdi32.NewProc("CreateDIBSection")
+	ProcRectangle              = ModGdi32.NewProc("Rectangle")
+	ProcEllipse                = ModGdi32.NewProc("Ellipse")
 	ProcCreateCompatibleBitmap = ModGdi32.NewProc("CreateCompatibleBitmap")
 	ProcBitBlt                 = ModGdi32.NewProc("BitBlt")
 	ProcSetStretchBltMode      = ModGdi32.NewProc("SetStretchBltMode")
 	ProcSetBrushOrgEx          = ModGdi32.NewProc("SetBrushOrgEx")
 	ProcRoundRect              = ModGdi32.NewProc("RoundRect")
+	ProcSetViewportOrgEx       = ModGdi32.NewProc("SetViewportOrgEx")
 
 	ProcFillRect       = ModUser32.NewProc("FillRect")
 	ProcDrawTextW      = ModUser32.NewProc("DrawTextW")
@@ -69,6 +72,7 @@ var (
 
 	ProcCreateMutexW          = ModKernel32.NewProc("CreateMutexW")
 	ProcGetLastError          = ModKernel32.NewProc("GetLastError")
+	ProcSetLastError          = ModKernel32.NewProc("SetLastError")
 	ProcCloseHandle           = ModKernel32.NewProc("CloseHandle")
 	ProcGetConsoleProcessList = ModKernel32.NewProc("GetConsoleProcessList")
 )
@@ -76,6 +80,9 @@ var (
 const (
 	LOGPIXELSX = 88
 	LOGPIXELSY = 90
+
+	PHYSICALOFFSETX = 112
+	PHYSICALOFFSETY = 113
 
 	TRANSPARENT = 1
 	BLACK_BRUSH = 4
@@ -108,26 +115,42 @@ const (
 	PRINTER_ENUM_LOCAL       = 0x00000002
 	PRINTER_ENUM_CONNECTIONS = 0x00000004
 
+	PRINTER_STATUS_PAUSED            = 0x00000001
+	PRINTER_STATUS_ERROR             = 0x00000002
+	PRINTER_STATUS_PAPER_JAM         = 0x00000008
+	PRINTER_STATUS_PAPER_OUT         = 0x00000010
+	PRINTER_STATUS_OFFLINE           = 0x00000080
+	PRINTER_STATUS_NOT_AVAILABLE     = 0x00001000
+	PRINTER_STATUS_NO_TONER          = 0x00040000
+	PRINTER_STATUS_USER_INTERVENTION = 0x00100000
+	PRINTER_STATUS_DOOR_OPEN         = 0x00400000
+	PRINTER_STATUS_SERVER_OFFLINE    = 0x02000000
+
 	DM_ORIENTATION = 0x00000001
 	DM_PAPERSIZE   = 0x00000002
 	DM_PAPERLENGTH = 0x00000004
 	DM_PAPERWIDTH  = 0x00000008
 
-	DMPAPER_USER  = 256
+	DMPAPER_USER = 256
+	DMPAPER_A4   = 9
+
+	DMORIENT_PORTRAIT  = 1
+	DMORIENT_LANDSCAPE = 2
+
 	DM_IN_BUFFER  = 8
 	DM_OUT_BUFFER = 2
 
-	WM_PAINT        = 0x000F
-	WM_ERASEBKGND   = 0x0014
-	WM_SIZE         = 0x0005
-	WM_MOUSEMOVE    = 0x0200
-	WM_LBUTTONDOWN  = 0x0201
-	WM_LBUTTONUP    = 0x0202
-	WM_RBUTTONDOWN  = 0x0204
-	WM_MOUSEWHEEL   = 0x020A
-	WM_DRAWITEM     = 0x002B
-	WM_SETCURSOR    = 0x0020
-	WM_KEYDOWN      = 0x0100
+	WM_PAINT       = 0x000F
+	WM_ERASEBKGND  = 0x0014
+	WM_SIZE        = 0x0005
+	WM_MOUSEMOVE   = 0x0200
+	WM_LBUTTONDOWN = 0x0201
+	WM_LBUTTONUP   = 0x0202
+	WM_RBUTTONDOWN = 0x0204
+	WM_MOUSEWHEEL  = 0x020A
+	WM_DRAWITEM    = 0x002B
+	WM_SETCURSOR   = 0x0020
+	WM_KEYDOWN     = 0x0100
 
 	BS_OWNERDRAW = 0x0000000B
 
@@ -204,6 +227,120 @@ type PRINTER_INFO_4 struct {
 	Attributes   uint32
 }
 
+// PRINTER_INFO_2 mirrors the Win32 structure on 64-bit Windows.
+type PRINTER_INFO_2 struct {
+	PServerName         uintptr
+	PPrinterName        uintptr
+	PShareName          uintptr
+	PPortName           uintptr
+	PDriverName         uintptr
+	PComment            uintptr
+	PLocation           uintptr
+	PDevMode            uintptr
+	PSepFile            uintptr
+	PPrintProcessor     uintptr
+	PDatatype           uintptr
+	PParameters         uintptr
+	PSecurityDescriptor uintptr
+	Attributes          uint32
+	Priority            uint32
+	DefaultPriority     uint32
+	StartTime           uint32
+	UntilTime           uint32
+	Status              uint32
+	Jobs                uint32
+	AveragePPM          uint32
+}
+
+// IsPrinterAvailable reports whether a printer is installed and currently usable.
+func IsPrinterAvailable(printerName string) (bool, string) {
+	name := strings.TrimSpace(printerName)
+	if name == "" {
+		return false, "nama printer kosong"
+	}
+
+	printers, err := ListInstalledPrinters()
+	if err != nil {
+		return false, fmt.Sprintf("gagal membaca daftar printer: %v", err)
+	}
+	installed := false
+	for _, p := range printers {
+		if strings.EqualFold(p, name) {
+			installed = true
+			break
+		}
+	}
+	if !installed {
+		return false, fmt.Sprintf("printer '%s' tidak terpasang", name)
+	}
+
+	pNameW, err := syscall.UTF16PtrFromString(name)
+	if err != nil {
+		return false, err.Error()
+	}
+	var hPrinter uintptr
+	r, _, callErr := ProcOpenPrinterW.Call(
+		uintptr(unsafe.Pointer(pNameW)),
+		uintptr(unsafe.Pointer(&hPrinter)),
+		0,
+	)
+	if r == 0 || hPrinter == 0 {
+		return false, fmt.Sprintf("printer '%s' tidak bisa dibuka: %v", name, callErr)
+	}
+	defer ProcClosePrinter.Call(hPrinter)
+
+	var needed uint32
+	ProcGetPrinterW.Call(hPrinter, 2, 0, 0, uintptr(unsafe.Pointer(&needed)))
+	if needed == 0 {
+		return true, ""
+	}
+
+	buf := make([]byte, needed)
+	r, _, _ = ProcGetPrinterW.Call(
+		hPrinter,
+		2,
+		uintptr(unsafe.Pointer(&buf[0])),
+		uintptr(needed),
+		uintptr(unsafe.Pointer(&needed)),
+	)
+	if r == 0 || int(needed) < int(unsafe.Sizeof(PRINTER_INFO_2{})) {
+		// Status tidak terbaca; biarkan StartDoc yang menentukan.
+		return true, ""
+	}
+
+	info := (*PRINTER_INFO_2)(unsafe.Pointer(&buf[0]))
+	if reason := printerStatusReason(info.Status); reason != "" {
+		return false, fmt.Sprintf("printer '%s' %s", name, reason)
+	}
+	return true, ""
+}
+
+func printerStatusReason(status uint32) string {
+	switch {
+	case status&PRINTER_STATUS_SERVER_OFFLINE != 0:
+		return "offline (server print tidak terjangkau)"
+	case status&PRINTER_STATUS_OFFLINE != 0:
+		return "offline"
+	case status&PRINTER_STATUS_NOT_AVAILABLE != 0:
+		return "tidak tersedia"
+	case status&PRINTER_STATUS_PAUSED != 0:
+		return "dijeda (paused)"
+	case status&PRINTER_STATUS_PAPER_JAM != 0:
+		return "mengalami paper jam"
+	case status&PRINTER_STATUS_PAPER_OUT != 0:
+		return "kehabisan kertas"
+	case status&PRINTER_STATUS_DOOR_OPEN != 0:
+		return "pintu terbuka"
+	case status&PRINTER_STATUS_NO_TONER != 0:
+		return "kehabisan toner"
+	case status&PRINTER_STATUS_USER_INTERVENTION != 0:
+		return "butuh intervensi user"
+	case status&PRINTER_STATUS_ERROR != 0:
+		return "mengalami error"
+	}
+	return ""
+}
+
 // GetDefaultPrinter returns default Windows printer name
 func GetDefaultPrinter() (string, error) {
 	var size uint32 = 0
@@ -232,6 +369,7 @@ func SetDefaultPrinter(printerName string) error {
 	}
 	return nil
 }
+
 // DOC_INFO_1W structure for StartDocPrinterW
 type DOC_INFO_1W struct {
 	PDocName    *uint16
@@ -270,9 +408,9 @@ func WriteRawPrinter(printerName string, docName string, data []byte) error {
 	if jobId == 0 {
 		return fmt.Errorf("StartDocPrinter gagal: %v", err)
 	}
-	defer ProcEndDocPrinterW.Call(hPrinter)
+	defer ProcEndDocPrinter.Call(hPrinter)
 
-	ProcStartPagePrinterW.Call(hPrinter)
+	ProcStartPagePrinter.Call(hPrinter)
 	var written uint32
 	ProcWritePrinter.Call(
 		hPrinter,
@@ -280,7 +418,7 @@ func WriteRawPrinter(printerName string, docName string, data []byte) error {
 		uintptr(len(data)),
 		uintptr(unsafe.Pointer(&written)),
 	)
-	ProcEndPagePrinterW.Call(hPrinter)
+	ProcEndPagePrinter.Call(hPrinter)
 	return nil
 }
 
@@ -290,7 +428,6 @@ func CutPaper(printerName string) error {
 	cmd := []byte{0x1b, 0x64, 0x03, 0x1d, 0x56, 0x01}
 	return WriteRawPrinter(printerName, "AutoCut", cmd)
 }
-
 
 // ListInstalledPrinters returns a list of installed printers
 func ListInstalledPrinters() ([]string, error) {
@@ -346,17 +483,33 @@ func NewGDIPrinter(printerName string) (*GDIPrinter, error) {
 	return NewGDIPrinterWithPaperSize(printerName, 0, 0)
 }
 
+// PaperOptions describes the effective paper configuration for a printer DC.
+type PaperOptions struct {
+	Size        string // "A4" atau "" / "custom"
+	Orientation string // "portrait" / "landscape"
+	WidthMm     float64
+	HeightMm    float64
+	AutoMargin  bool // geser origin DC melewati area non-printable (A4)
+}
+
 // NewGDIPrinterWithPaperSize creates a Printer Device Context with explicit paper width and height (in mm)
 func NewGDIPrinterWithPaperSize(printerName string, widthMm, heightMm float64) (*GDIPrinter, error) {
+	return NewGDIPrinterWithPaper(printerName, PaperOptions{WidthMm: widthMm, HeightMm: heightMm})
+}
+
+// NewGDIPrinterWithPaper creates a Printer Device Context using a standard or custom paper size
+func NewGDIPrinterWithPaper(printerName string, opts PaperOptions) (*GDIPrinter, error) {
 	pNameW, err := syscall.UTF16PtrFromString(printerName)
 	if err != nil {
 		return nil, err
 	}
 
 	var hdc uintptr
+	isStandardA4 := strings.EqualFold(strings.TrimSpace(opts.Size), "A4")
+	hasCustomSize := opts.WidthMm > 0 && opts.HeightMm > 0
 
-	// Configure DEVMODEW if width and height are provided
-	if widthMm > 0 && heightMm > 0 {
+	// Configure DEVMODEW for standard A4 or custom roll size
+	if isStandardA4 || hasCustomSize {
 		var hPrinter uintptr
 		rOpen, _, _ := ProcOpenPrinterW.Call(
 			uintptr(unsafe.Pointer(pNameW)),
@@ -391,14 +544,24 @@ func NewGDIPrinterWithPaperSize(printerName string, widthMm, heightMm float64) (
 
 				if int32(rProp) >= 0 {
 					pFields := (*uint32)(unsafe.Pointer(&buf[72]))
+					pOrientation := (*int16)(unsafe.Pointer(&buf[76]))
 					pPaperSize := (*int16)(unsafe.Pointer(&buf[78]))
 					pPaperLength := (*int16)(unsafe.Pointer(&buf[80]))
 					pPaperWidth := (*int16)(unsafe.Pointer(&buf[82]))
 
-					*pFields |= (DM_PAPERSIZE | DM_PAPERLENGTH | DM_PAPERWIDTH)
-					*pPaperSize = DMPAPER_USER           // 256 (User Defined)
-					*pPaperLength = int16(heightMm * 10) // in tenths of a mm (e.g. 30mm -> 300)
-					*pPaperWidth = int16(widthMm * 10)   // in tenths of a mm (e.g. 80mm -> 800)
+					if isStandardA4 {
+						*pFields |= (DM_PAPERSIZE | DM_ORIENTATION)
+						*pPaperSize = int16(DMPAPER_A4)
+						*pOrientation = int16(DMORIENT_PORTRAIT)
+						if strings.EqualFold(strings.TrimSpace(opts.Orientation), "landscape") {
+							*pOrientation = int16(DMORIENT_LANDSCAPE)
+						}
+					} else {
+						*pFields |= (DM_PAPERSIZE | DM_PAPERLENGTH | DM_PAPERWIDTH)
+						*pPaperSize = DMPAPER_USER                // 256 (User Defined)
+						*pPaperLength = int16(opts.HeightMm * 10) // in tenths of a mm (e.g. 30mm -> 300)
+						*pPaperWidth = int16(opts.WidthMm * 10)   // in tenths of a mm (e.g. 80mm -> 800)
+					}
 
 					// Validate modified DEVMODE
 					ProcDocumentPropertiesW.Call(
@@ -433,6 +596,15 @@ func NewGDIPrinterWithPaperSize(printerName string, widthMm, heightMm float64) (
 		return nil, fmt.Errorf("gagal membuka printer DC: %s", printerName)
 	}
 
+	// A4: geser origin DC melewati area non-printable agar konten tidak terpotong margin driver.
+	if isStandardA4 && opts.AutoMargin {
+		offX, _, _ := ProcGetDeviceCaps.Call(hdc, PHYSICALOFFSETX)
+		offY, _, _ := ProcGetDeviceCaps.Call(hdc, PHYSICALOFFSETY)
+		if int32(offX) != 0 || int32(offY) != 0 {
+			ProcSetViewportOrgEx.Call(hdc, offX, offY, 0)
+		}
+	}
+
 	dpiX, _, _ := ProcGetDeviceCaps.Call(hdc, LOGPIXELSX)
 	dpiY, _, _ := ProcGetDeviceCaps.Call(hdc, LOGPIXELSY)
 	blackBrush, _, _ := ProcGetStockObject.Call(BLACK_BRUSH)
@@ -446,6 +618,24 @@ func NewGDIPrinterWithPaperSize(printerName string, widthMm, heightMm float64) (
 		DpiY:    int32(dpiY),
 		BlackBr: blackBrush,
 	}, nil
+}
+
+// PhysicalOffsetMm returns the unprintable inset from the physical paper edge (in mm).
+func (p *GDIPrinter) PhysicalOffsetMm() (float64, float64) {
+	if p == nil || p.HDC == 0 {
+		return 0, 0
+	}
+	offX, _, _ := ProcGetDeviceCaps.Call(p.HDC, PHYSICALOFFSETX)
+	offY, _, _ := ProcGetDeviceCaps.Call(p.HDC, PHYSICALOFFSETY)
+	dpiX := p.DpiX
+	if dpiX <= 0 {
+		dpiX = 96
+	}
+	dpiY := p.DpiY
+	if dpiY <= 0 {
+		dpiY = 96
+	}
+	return float64(int32(offX)) * 25.4 / float64(dpiX), float64(int32(offY)) * 25.4 / float64(dpiY)
 }
 
 func (p *GDIPrinter) Close() {
@@ -464,15 +654,47 @@ func (p *GDIPrinter) MmToPxY(mm float64) int32 {
 	return int32(mm * float64(p.DpiY) / 25.4)
 }
 
+func (p *GDIPrinter) PxToMmX(px int32) float64 {
+	if p.DpiX <= 0 {
+		return float64(px) / 8.0
+	}
+	return float64(px) * 25.4 / float64(p.DpiX)
+}
+
+func (p *GDIPrinter) PxToMmY(px int32) float64 {
+	if p.DpiY <= 0 {
+		return float64(px) / 8.0
+	}
+	return float64(px) * 25.4 / float64(p.DpiY)
+}
+
+func (p *GDIPrinter) DrawRectMm(xMm, yMm, wMm, hMm float64) {
+	p.DrawLine(xMm, yMm, xMm+wMm, yMm, false)
+	p.DrawLine(xMm+wMm, yMm, xMm+wMm, yMm+hMm, false)
+	p.DrawLine(xMm+wMm, yMm+hMm, xMm, yMm+hMm, false)
+	p.DrawLine(xMm, yMm+hMm, xMm, yMm, false)
+}
+
 func (p *GDIPrinter) PtToFontHeight(pt float64) int32 {
 	return -int32(pt * float64(p.DpiY) / 72.0)
 }
 
 func (p *GDIPrinter) StartDoc(docName string) error {
+	return p.StartDocWithOutput(docName, "")
+}
+
+// StartDocWithOutput starts a print job, optionally requesting a specific output file
+// (honored by printers that support printing to file; Microsoft Print to PDF may still prompt).
+func (p *GDIPrinter) StartDocWithOutput(docName, outputFile string) error {
 	docNameW, _ := syscall.UTF16PtrFromString(docName)
+	var outputW *uint16
+	if strings.TrimSpace(outputFile) != "" {
+		outputW, _ = syscall.UTF16PtrFromString(outputFile)
+	}
 	di := DOCINFOW{
 		CbSize:      int32(unsafe.Sizeof(DOCINFOW{})),
 		LpszDocName: docNameW,
+		LpszOutput:  outputW,
 	}
 	r1, _, err := ProcStartDocW.Call(p.HDC, uintptr(unsafe.Pointer(&di)))
 	if int32(r1) <= 0 {
@@ -569,6 +791,55 @@ func (p *GDIPrinter) DrawTextBox(text string, hFont uintptr, rc RECT, align stri
 	)
 }
 
+// DrawTextBoxValign draws text vertically aligned (top / middle / bottom) inside rc
+func (p *GDIPrinter) DrawTextBoxValign(text string, hFont uintptr, rc RECT, align, valign string) {
+	if strings.ToLower(strings.TrimSpace(valign)) != "top" {
+		textH := p.MeasureTextBoxPx(text, hFont, rc.Right-rc.Left)
+		top := rc.Top
+		switch strings.ToLower(strings.TrimSpace(valign)) {
+		case "bottom":
+			top = rc.Bottom - textH
+		default: // middle
+			top += (rc.Bottom - rc.Top - textH) / 2
+		}
+		if top < rc.Top {
+			top = rc.Top // teks lebih tinggi dari sel: tetap mulai dari atas
+		}
+		rc.Bottom = top + textH
+		rc.Top = top
+	}
+	p.DrawTextBox(text, hFont, rc, align)
+}
+
+// DrawShapeMm outlines a rectangle or ellipse (circle when w == h)
+func (p *GDIPrinter) DrawShapeMm(shape string, xMm, yMm, wMm, hMm float64, isDashed bool) {
+	penStyle := int32(PS_SOLID)
+	if isDashed {
+		penStyle = PS_DASH
+	}
+	hPen, _, _ := ProcCreatePen.Call(uintptr(penStyle), 1, 0)
+	oldPen, _, _ := ProcSelectObject.Call(p.HDC, hPen)
+	// NULL_BRUSH = outline saja (tanpa isi) supaya teks di belakangnya tetap terlihat
+	nullBrush, _, _ := ProcGetStockObject.Call(NULL_BRUSH)
+	oldBrush, _, _ := ProcSelectObject.Call(p.HDC, nullBrush)
+
+	rc := RECT{
+		Left:   p.MmToPxX(xMm),
+		Top:    p.MmToPxY(yMm),
+		Right:  p.MmToPxX(xMm + wMm),
+		Bottom: p.MmToPxY(yMm + hMm),
+	}
+	if strings.EqualFold(strings.TrimSpace(shape), "circle") {
+		ProcEllipse.Call(p.HDC, uintptr(rc.Left), uintptr(rc.Top), uintptr(rc.Right), uintptr(rc.Bottom))
+	} else {
+		ProcRectangle.Call(p.HDC, uintptr(rc.Left), uintptr(rc.Top), uintptr(rc.Right), uintptr(rc.Bottom))
+	}
+
+	ProcSelectObject.Call(p.HDC, oldBrush)
+	ProcSelectObject.Call(p.HDC, oldPen)
+	ProcDeleteObject.Call(hPen)
+}
+
 func (p *GDIPrinter) FillRectMm(xMm, yMm, wMm, hMm float64) {
 	rc := RECT{
 		Left:   p.MmToPxX(xMm),
@@ -620,7 +891,7 @@ func (p *GDIPrinter) CreateFont(name string, ptSize float64, bold bool) uintptr 
 		0, 0, 0,
 		uintptr(weight),
 		0, 0, 0,
-		1,       // DEFAULT_CHARSET
+		1, // DEFAULT_CHARSET
 		0, 0, quality, 0,
 		uintptr(unsafe.Pointer(nameW)),
 	)
@@ -719,6 +990,10 @@ func AcquireSingleInstance(name string) (uintptr, bool, error) {
 	if err != nil {
 		return 0, false, err
 	}
+	// Reset last-error first: CreateMutexW does not clear it on success, so a
+	// leftover ERROR_ALREADY_EXISTS from an earlier Win32 call could otherwise
+	// produce a false "already running" result.
+	ProcSetLastError.Call(0)
 	hMutex, _, callErr := ProcCreateMutexW.Call(0, 0, uintptr(unsafe.Pointer(utf16Name)))
 	if hMutex == 0 {
 		return 0, false, fmt.Errorf("gagal membuat mutex sistem: %v", callErr)
@@ -742,4 +1017,3 @@ func IsLaunchedFromExplorer() bool {
 	count, _, _ := ProcGetConsoleProcessList.Call(uintptr(unsafe.Pointer(&pids[0])), 2)
 	return count == 1
 }
-
