@@ -154,7 +154,7 @@ if not exist "build" (
 )
 copy /Y "print-service.exe" "build\print-service.exe" >nul
 copy /Y "config.json" "build\config.json" >nul 2>&1
-copy /Y "PANDUAN_USER.txt" "build\PANDUAN_USER.txt" >nul 2>&1
+copy /Y "README.md" "build\README.md" >nul 2>&1
 
 if not exist "build\template" (
     mkdir "build\template"
@@ -162,7 +162,7 @@ if not exist "build\template" (
 xcopy /Y /Q /E "template\*.json" "build\template\" >nul 2>&1
 
 :: Buat file ZIP otomatis
-powershell -Command "Start-Sleep -Milliseconds 500; Compress-Archive -Path 'build\print-service.exe', 'build\config.json', 'build\PANDUAN_USER.txt', 'build\template' -DestinationPath 'build\Knitto-Print-Service-v1.0.zip' -Force" >nul 2>&1
+powershell -Command "Start-Sleep -Milliseconds 500; Compress-Archive -Path 'build\print-service.exe', 'build\config.json', 'build\README.md', 'build\template' -DestinationPath 'build\Knitto-Print-Service-v1.0.zip' -Force" >nul 2>&1
 
 :: Hapus binary sementara di root agar workspace bersih
 del /f /q "print-service.exe" >nul 2>&1
@@ -170,7 +170,7 @@ del /f /q "print-service.exe" >nul 2>&1
 echo ✅ Paket rilis berhasil disiapkan di folder 'build\':
 echo    - build\print-service.exe
 echo    - build\config.json
-echo    - build\PANDUAN_USER.txt
+echo    - build\README.md
 echo    - build\template\ (*.json)
 echo    - build\Knitto-Print-Service-v1.0.zip (Siap kirim WA/Drive)
 

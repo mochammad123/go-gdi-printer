@@ -173,8 +173,8 @@ Copy-Item "print-service.exe" -Destination (Join-Path $distDir "print-service.ex
 if (Test-Path "config.json") {
     Copy-Item "config.json" -Destination (Join-Path $distDir "config.json") -Force
 }
-if (Test-Path "PANDUAN_USER.txt") {
-    Copy-Item "PANDUAN_USER.txt" -Destination (Join-Path $distDir "PANDUAN_USER.txt") -Force
+if (Test-Path "README.md") {
+    Copy-Item "README.md" -Destination (Join-Path $distDir "README.md") -Force
 }
 
 $distTmpl = Join-Path $distDir "template"
@@ -189,7 +189,7 @@ if (Test-Path $zipFile) {
     Remove-Item $zipFile -Force
 }
 Start-Sleep -Milliseconds 600
-Compress-Archive -Path "$distDir\print-service.exe", "$distDir\config.json", "$distDir\PANDUAN_USER.txt", "$distDir\template" -DestinationPath $zipFile -Force
+Compress-Archive -Path "$distDir\print-service.exe", "$distDir\config.json", "$distDir\README.md", "$distDir\template" -DestinationPath $zipFile -Force
 
 # Hapus binary sementara di root folder agar git tetap bersih
 Remove-Item "print-service.exe" -Force -ErrorAction SilentlyContinue
@@ -197,7 +197,7 @@ Remove-Item "print-service.exe" -Force -ErrorAction SilentlyContinue
 Write-Host "Paket rilis berhasil disiapkan di: $distDir" -ForegroundColor Green
 Write-Host "   - print-service.exe ($modeLabel, Auto-Install)"
 Write-Host "   - config.json"
-Write-Host "   - PANDUAN_USER.txt"
+Write-Host "   - README.md"
 Write-Host "   - template\ (*.json)"
 Write-Host "   - Knitto-Print-Service-v1.0.zip (Siap kirim WA/Drive)" -ForegroundColor Yellow
 

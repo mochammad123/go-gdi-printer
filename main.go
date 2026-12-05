@@ -8,52 +8,47 @@ import (
 	"strings"
 	"time"
 
-	"print-service/api"
-	"print-service/engine"
-	"print-service/previewgui"
+	"print-service/config"
+	"print-service/printer"
+	"print-service/shutdown"
+	"print-service/templating"
 	"print-service/tray"
 	"print-service/winapi"
 )
 
 var (
 	// DefaultTray menentukan apakah icon tray aktif secara default.
-	// Bisa di-override saat build via -ldflags "-X main.DefaultTray=false"
 	DefaultTray = "true"
 )
 
 func main() {
-	// Jika dipanggil dari terminal / CMD, sambungkan ke console parent
 	winapi.AttachParentConsole()
 
-	// Daftarkan template dan aset sesuai mode build (Full Bundle vs Pisah / External)
 	initEmbedded()
-	engine.EnsureTemplateFolder()
-	engine.EnsureAssetsFolder()
+	templating.EnsureTemplateFolder()
 
 	defaultTrayBool := (strings.ToLower(DefaultTray) != "false" && DefaultTray != "0")
 
-	port := flag.Int("port", 0, "Port untuk REST API server (default: 0 = membaca dari config.json atau default 8080)")
-	templateFlag := flag.String("template", "", "Nama file template di folder template/ (wajib diisi jika tes, contoh: label_kain_80x30.json)")
-	trayFlag := flag.Bool("tray", defaultTrayBool, "Aktifkan icon System Tray di taskbar Windows (default: sesuai mode build)")
+	port := flag.Int("port", 0, "Port untuk REST API server (0 = auto: config.json atau OS assign)")
+	templateFlag := flag.String("template", "", "Nama file template di folder template/")
+	trayFlag := flag.Bool("tray", defaultTrayBool, "Aktifkan icon System Tray di taskbar Windows")
 	testPrint := flag.Bool("test", false, "Cetak 1 dokumen langsung dari template untuk tes")
 	infoFlag := flag.Bool("info", false, "Tampilkan informasi ukuran kertas & resolusi printer default")
 	listPrinters := flag.Bool("printers", false, "Tampilkan daftar printer yang terpasang")
-	listTemplates := flag.Bool("templates", false, "Tampilkan daftar file template yang tersedia di folder template/")
-	addTemplateFlag := flag.String("add-template", "", "Salin file JSON template baru ke folder template service (contoh: -add-template \"C:\\path\\fileA.json\")")
+	listTemplates := flag.Bool("templates", false, "Tampilkan daftar file template yang tersedia")
+	addTemplateFlag := flag.String("add-template", "", "Salin file JSON template baru ke folder template service")
 	openTemplatesFlag := flag.Bool("open-templates", false, "Buka folder template service di Windows Explorer")
-	templateDirFlag := flag.Bool("template-dir", false, "Tampilkan path lokasi folder template pada PC ini")
+	templateDirFlag := flag.Bool("template-dir", false, "Tampilkan path lokasi folder template")
 	autostartFlag := flag.String("autostart", "", "Atur auto-start saat Windows booting ('true' atau 'false')")
-	portableFlag := flag.Bool("portable", false, "Jalankan di folder saat ini tanpa auto-install ke %LocalAppData%")
+	uninstallFlag := flag.Bool("uninstall", false, "Hapus instalasi service (auto-start, shortcut, folder)")
+	portableFlag := flag.Bool("portable", false, "Jalankan di folder saat ini tanpa auto-install")
 	installFlag := flag.Bool("install", false, "Paksa pasang/deploy ke %LocalAppData% dan buat shortcut")
-	previewFlag := flag.Bool("preview", false, "Buka jendela FastReport Print Preview native Windows untuk melihat tampilan cetak")
-	templateDirFlagCustom := flag.String("template-dir-path", "", "Folder custom untuk template (opsional, contoh: \\\\192.168.20.2\\Program_Holis\\faisal\\template)")
 	flag.Parse()
 
 	// 0. Opsi CLI: Atur auto-start
 	if strings.TrimSpace(*autostartFlag) != "" {
 		enable := strings.EqualFold(strings.TrimSpace(*autostartFlag), "true") || strings.TrimSpace(*autostartFlag) == "1"
-		err := winapi.SetAutoStart(enable)
-		if err != nil {
+		if err := winapi.SetAutoStart(enable); err != nil {
 			log.Fatalf("❌ Gagal mengatur auto-start: %v", err)
 		}
 		if enable {
@@ -66,28 +61,37 @@ func main() {
 
 	// 0. Opsi CLI: Tambah template baru
 	if strings.TrimSpace(*addTemplateFlag) != "" {
-		dest, err := engine.AddTemplateFile(*addTemplateFlag)
+		dest, err := templating.AddTemplateFile(*addTemplateFlag)
 		if err != nil {
 			log.Fatalf("❌ Gagal menyalin template: %v", err)
 		}
-		fmt.Println("==================================================")
 		fmt.Println("✅ Berhasil menambahkan template baru!")
 		fmt.Printf("📁 Lokasi File: %s\n", dest)
-		fmt.Println("==================================================")
 		return
 	}
 
-	// 0. Opsi CLI: Buka folder template di Windows Explorer
+	// 0. Opsi CLI: Uninstall service
+	if *uninstallFlag {
+		if _, running, _ := winapi.AcquireSingleInstance("Local\\KnittoPrintServiceMutexV2"); running {
+			log.Fatalf("Service sedang berjalan. Klik kanan icon tray → Keluar / Stop Service, lalu jalankan -uninstall lagi.")
+		}
+		if err := winapi.UninstallService(); err != nil {
+			log.Fatalf("❌ Gagal uninstall: %v", err)
+		}
+		fmt.Println("✅ Knitto Print Service berhasil dihapus (auto-start, shortcut, folder instalasi).")
+		return
+	}
+
+	// 0. Opsi CLI: Buka folder template
 	if *openTemplatesFlag {
-		dir := engine.GetTemplateDir()
-		fmt.Printf("📂 Membuka folder template di Explorer: %s\n", dir)
-		_ = engine.OpenTemplateFolder()
+		fmt.Printf("📂 Membuka folder template: %s\n", templating.GetTemplateDir())
+		_ = templating.OpenTemplateFolder()
 		return
 	}
 
 	// 0. Opsi CLI: Tampilkan path folder template
 	if *templateDirFlag {
-		fmt.Println(engine.GetTemplateDir())
+		fmt.Println(templating.GetTemplateDir())
 		return
 	}
 
@@ -100,32 +104,30 @@ func main() {
 		if err != nil {
 			log.Fatalf("Error: %v", err)
 		}
-		tpl, err := engine.LoadTemplate(*templateFlag)
+		tpl, err := templating.LoadTemplate(*templateFlag)
 		if err != nil {
 			log.Fatalf("Error template: %v", err)
 		}
-		gdi, err := winapi.NewGDIPrinterWithPaperSize(def, tpl.WidthMm, tpl.HeightMm)
+		paper, err := templating.ResolvePaper(tpl, "", "")
+		if err != nil {
+			log.Fatalf("Error ukuran kertas: %v", err)
+		}
+		gdi, err := winapi.NewGDIPrinterWithPaper(def, winapi.PaperOptions{
+			Size:        paper.Size,
+			Orientation: paper.Orientation,
+			WidthMm:     paper.WidthMm,
+			HeightMm:    paper.HeightMm,
+			AutoMargin:  paper.Standard,
+		})
 		if err != nil {
 			log.Fatalf("Error NewGDIPrinter: %v", err)
 		}
 		defer gdi.Close()
 
-		wMm, _, _ := winapi.ProcGetDeviceCaps.Call(gdi.HDC, 4)     // HORZSIZE
-		hMm, _, _ := winapi.ProcGetDeviceCaps.Call(gdi.HDC, 6)     // VERTSIZE
-		wPx, _, _ := winapi.ProcGetDeviceCaps.Call(gdi.HDC, 8)     // HORZRES
-		hPx, _, _ := winapi.ProcGetDeviceCaps.Call(gdi.HDC, 10)    // VERTRES
-		offX, _, _ := winapi.ProcGetDeviceCaps.Call(gdi.HDC, 112)  // PHYSICALOFFSETX
-		offY, _, _ := winapi.ProcGetDeviceCaps.Call(gdi.HDC, 113)  // PHYSICALOFFSETY
-		physW, _, _ := winapi.ProcGetDeviceCaps.Call(gdi.HDC, 110) // PHYSICALWIDTH
-		physH, _, _ := winapi.ProcGetDeviceCaps.Call(gdi.HDC, 111) // PHYSICALHEIGHT
-
 		fmt.Printf("Printer Name : %s\n", def)
 		fmt.Printf("Template Name: %s (%s)\n", tpl.Name, *templateFlag)
 		fmt.Printf("DPI (X x Y)  : %d x %d DPI\n", gdi.DpiX, gdi.DpiY)
-		fmt.Printf("Ukuran Driver: %d mm x %d mm\n", wMm, hMm)
-		fmt.Printf("Resolusi Area: %d px x %d px\n", wPx, hPx)
-		fmt.Printf("Physical Area: %d px x %d px\n", physW, physH)
-		fmt.Printf("Offset Margin: X=%d px, Y=%d px\n", offX, offY)
+		fmt.Printf("Ukuran       : %.1f mm x %.1f mm (%s %s)\n", paper.WidthMm, paper.HeightMm, paper.Size, paper.Orientation)
 		return
 	}
 
@@ -150,7 +152,7 @@ func main() {
 
 	// 2. Opsi CLI: List templates
 	if *listTemplates {
-		templates, err := engine.ListTemplates()
+		templates, err := templating.ListTemplates()
 		if err != nil {
 			log.Fatalf("Error list templates: %v", err)
 		}
@@ -161,7 +163,7 @@ func main() {
 		return
 	}
 
-	// 3. Opsi CLI: Test print langsung dari template
+	// 3. Opsi CLI: Test print
 	if *testPrint {
 		if strings.TrimSpace(*templateFlag) == "" {
 			log.Fatalf("Error: flag -template wajib diisi! Contoh: .\\print-service.exe -test -template label_kain_80x30")
@@ -171,7 +173,7 @@ func main() {
 			log.Fatalf("Error: %v", err)
 		}
 		fmt.Printf("Mencetak dokumen menggunakan template '%s' ke: %s\n", *templateFlag, def)
-		err = engine.PrintDocuments(def, *templateFlag, []engine.DocumentData{{}})
+		err = printer.PrintDocuments(def, *templateFlag, []printer.DocumentData{templating.TestPrintSampleData(*templateFlag)})
 		if err != nil {
 			log.Fatalf("Gagal mencetak: %v", err)
 		}
@@ -179,47 +181,19 @@ func main() {
 		return
 	}
 
-	// 3b. Opsi CLI: Buka jendela FastReport Print Preview Native Windows
-	if *previewFlag {
-		targetTpl := *templateFlag
-		if strings.TrimSpace(targetTpl) == "" {
-			targetTpl = "cetak_struk_kasir_8"
-		}
-		def, _ := winapi.GetDefaultPrinter()
-		fmt.Printf("==================================================\n")
-		fmt.Printf("🖥️  Membuka FastReport Print Preview (Native Windows GUI)\n")
-		fmt.Printf("📄 Template: %s\n", targetTpl)
-		if *templateDirFlagCustom != "" {
-			fmt.Printf("📁 Folder  : %s\n", *templateDirFlagCustom)
-		}
-		fmt.Printf("🖨️  Printer : %s\n", def)
-		fmt.Printf("==================================================\n")
-		previewWin, err := previewgui.ShowFastReportPreview(def, targetTpl, *templateDirFlagCustom, []engine.DocumentData{{}})
-		if err != nil {
-			log.Fatalf("❌ Gagal membuka preview: %v", err)
-		}
-		<-previewWin.DoneChan
-		fmt.Println("Jendela FastReport Preview ditutup.")
-		return
-	}
-
-	// 4. Single-Instance Check (Cegah multiple instance / port collision)
-	hMutex, isAlreadyRunning, err := winapi.AcquireSingleInstance("Local\\KnittoPrintServiceMutex")
+	// 4. Single-Instance Check
+	hMutex, isAlreadyRunning, err := winapi.AcquireSingleInstance("Local\\KnittoPrintServiceMutexV2")
 	if err == nil && isAlreadyRunning {
-		fmt.Println("==================================================")
 		fmt.Println("⚠️  Knitto Print Service sudah aktif di background!")
 		if !tray.BringNativeGuiToFront() {
-			cfg := engine.LoadConfig(0)
+			cfg := config.GetConfig()
 			targetPort := cfg.Port
 			if targetPort == 0 {
-				targetPort = 8080
+				targetPort = 8367
 			}
-			fmt.Printf("🌐 Membuka Dashboard di browser: http://localhost:%d/dashboard\n", targetPort)
-			_ = exec.Command("cmd", "/c", "start", fmt.Sprintf("http://localhost:%d/dashboard", targetPort)).Start()
-		} else {
-			fmt.Println("🖥️  Membuka Control Panel Windows...")
+			fmt.Printf("🌐 Membuka status service: http://localhost:%d/api/status\n", targetPort)
+			_ = exec.Command("cmd", "/c", "start", fmt.Sprintf("http://localhost:%d/api/status", targetPort)).Start()
 		}
-		fmt.Println("==================================================")
 		time.Sleep(500 * time.Millisecond)
 		return
 	}
@@ -227,41 +201,49 @@ func main() {
 		defer winapi.ReleaseMutexHandle(hMutex)
 	}
 
-	// 4b. Auto-Deploy ke %LOCALAPPDATA%\Knitto\PrintService jika dijalankan dari Downloads / Desktop / luar
+	// 4b. Auto-Deploy ke %LOCALAPPDATA%\Knitto\PrintService
 	if (*installFlag || !winapi.IsRunningFromPermanentDir()) && !*portableFlag {
 		targetExe, errDeploy := winapi.DeployToPermanentDirectory()
 		if errDeploy == nil {
-			// Lepas mutex saat ini agar executable di folder permanen bisa meng-acquire mutex
 			if hMutex != 0 {
 				winapi.ReleaseMutexHandle(hMutex)
 				hMutex = 0
 			}
-			// Jalankan executable permanen di background
 			_ = exec.Command(targetExe).Start()
-
-			// Tampilkan popup informasi berhasil dipasang ke user
 			winapi.ShowDeploySuccessDialog(winapi.GetPermanentAppDir())
 			return
-		} else {
-			log.Printf("⚠️ Gagal auto-deploy: %v (melanjutkan di folder saat ini)\n", errDeploy)
 		}
+		log.Printf("⚠️ Gagal auto-deploy: %v (melanjutkan di folder saat ini)\n", errDeploy)
 	}
 
-	// Pastikan shortcut Desktop & Startup terdaftar
 	winapi.EnsureShortcuts()
 
-	// Daftarkan auto-start Windows secara otomatis agar selalu online seperti sistem Delphi
 	if !winapi.IsAutoStartEnabled() {
 		_ = winapi.SetAutoStart(true)
 	}
 
-	// 5. Muat Konfigurasi (config.json)
-	cfg := engine.LoadConfig(*port)
-	activePort := cfg.Port
-	if *port > 0 {
-		activePort = *port
+	// 5. Muat Konfigurasi
+	cfg := config.LoadConfig(*port)
+
+	// 6. Resolve Port (flag > config > OS assign) dan persist
+	activePort, err := config.ResolvePort(cfg.Port, *port)
+	if err != nil {
+		log.Fatalf("Gagal menentukan port: %v", err)
+	}
+	if activePort != cfg.Port {
+		cfg.Port = activePort
+		_ = config.SaveConfig(cfg)
 	}
 
-	// 6. Jalankan Server REST API & System Tray
-	api.SetupServer(activePort, *trayFlag, BuildMode)
+	// 7. Graceful shutdown coordinator
+	coord := shutdown.NewCoordinator()
+
+	// 8. Jalankan Server REST API & System Tray
+	runService(activePort, *trayFlag, coord)
+
+	// 9. Tunggu sinyal shutdown
+	coord.WaitForSignal()
+	if err := coord.Shutdown(30 * time.Second); err != nil {
+		log.Printf("Shutdown selesai dengan error: %v", err)
+	}
 }

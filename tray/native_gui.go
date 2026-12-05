@@ -25,9 +25,11 @@ var (
 	procUpdateWindow     = modUser32.NewProc("UpdateWindow")
 	procCreateFontW      = modGdi32Icon.NewProc("CreateFontW")
 
-	modOle32             = syscall.NewLazyDLL("ole32.dll")
-	procCoInitializeEx   = modOle32.NewProc("CoInitializeEx")
-	procCoUninitialize   = modOle32.NewProc("CoUninitialize")
+	procAdjustWindowRectEx = modUser32.NewProc("AdjustWindowRectEx")
+
+	modOle32           = syscall.NewLazyDLL("ole32.dll")
+	procCoInitializeEx = modOle32.NewProc("CoInitializeEx")
+	procCoUninitialize = modOle32.NewProc("CoUninitialize")
 
 	modComdlg32          = syscall.NewLazyDLL("comdlg32.dll")
 	procGetOpenFileNameW = modComdlg32.NewProc("GetOpenFileNameW")
@@ -62,6 +64,11 @@ type OPENFILENAMEW struct {
 	FlagsEx           uint32
 }
 
+// rect is a Win32 RECT (used for AdjustWindowRectEx).
+type rect struct {
+	Left, Top, Right, Bottom int32
+}
+
 const (
 	OFN_FILEMUSTEXIST = 0x00001000
 	OFN_PATHMUSTEXIST = 0x00000800
@@ -69,16 +76,16 @@ const (
 )
 
 const (
-	WS_VISIBLE       = 0x10000000
-	WS_CHILD         = 0x40000000
-	WS_BORDER        = 0x00800000
-	WS_TABSTOP       = 0x00010000
-	WS_OVERLAPPED    = 0x00000000
-	WS_CAPTION       = 0x00C00000
-	WS_SYSMENU       = 0x00080000
-	WS_MINIMIZEBOX   = 0x00020000
-	WS_CLIPCHILDREN  = 0x02000000
-	WS_CLIPSIBLINGS  = 0x04000000
+	WS_VISIBLE      = 0x10000000
+	WS_CHILD        = 0x40000000
+	WS_BORDER       = 0x00800000
+	WS_TABSTOP      = 0x00010000
+	WS_OVERLAPPED   = 0x00000000
+	WS_CAPTION      = 0x00C00000
+	WS_SYSMENU      = 0x00080000
+	WS_MINIMIZEBOX  = 0x00020000
+	WS_CLIPCHILDREN = 0x02000000
+	WS_CLIPSIBLINGS = 0x04000000
 
 	CBS_DROPDOWNLIST = 0x0003
 	WS_VSCROLL       = 0x00200000
@@ -97,6 +104,7 @@ const (
 
 	WM_SETFONT = 0x0030
 
+
 	MB_OK              = 0x00000000
 	MB_ICONINFORMATION = 0x00000040
 	MB_ICONERROR       = 0x00000010
@@ -110,38 +118,36 @@ const (
 	ID_GUI_BTN_SET_PRINTER    = 4001
 	ID_GUI_BTN_TEST_PRINT     = 4002
 	ID_GUI_BTN_SAVE_PORT      = 4003
-	ID_GUI_BTN_OPEN_WEB       = 4004
 	ID_GUI_BTN_HIDE           = 4005
 	ID_GUI_COMBO_PRINTER      = 4006
 	ID_GUI_EDIT_PORT          = 4007
 	ID_GUI_BTN_OPEN_TEMPLATES = 4008
 	ID_GUI_BTN_ADD_TEMPLATE   = 4010
-	ID_GUI_BTN_PREVIEW        = 4011
 )
 
+// GuiCallbacks defines callbacks for native GUI interaction
 type GuiCallbacks struct {
 	GetInstalledPrinters func() ([]string, error)
 	OnSetDefaultPrinter  func(printerName string) error
 	OnTestPrint          func(printerName string) error
 	OnSavePort           func(port int) error
-	OnOpenWebDashboard   func()
 	OnOpenTemplateFolder func()
 	OnAddTemplate        func(filePath string) (string, error)
-	OnOpenPreview        func()
+	OnUninstall          func() error
 }
 
 type NativeControlPanel struct {
-	Hwnd          uintptr
-	HComboPrinter uintptr
-	HEditPort     uintptr
-	HLabelStatus  uintptr
-	HLabelPrinter uintptr
-	Port          int
+	Hwnd           uintptr
+	HComboPrinter  uintptr
+	HEditPort      uintptr
+	HLabelStatus   uintptr
+	HLabelPrinter  uintptr
+	Port           int
 	CurrentPrinter string
-	Callbacks     GuiCallbacks
-	hFontRegular  uintptr
-	hFontBold     uintptr
-	mu            sync.Mutex
+	Callbacks      GuiCallbacks
+	hFontRegular   uintptr
+	hFontBold      uintptr
+	mu             sync.Mutex
 }
 
 var (
@@ -200,17 +206,23 @@ func NewNativeControlPanel(port int, defaultPrinter string, cb GuiCallbacks) (*N
 	nativeGuiClassOnce.Do(registerNativeGuiClass)
 
 	hInst, _, _ := procGetModuleHandleW.Call(0)
-	titleW, _ := syscall.UTF16PtrFromString("Knitto Print Service - Control Panel")
-
-	// Center on screen
-	sw, _, _ := procGetSystemMetrics.Call(0)
-	sh, _, _ := procGetSystemMetrics.Call(1)
-	winW := int32(525)
-	winH := int32(480)
-	winX := (int32(sw) - winW) / 2
-	winY := (int32(sh) - winH) / 2
+	titleW, _ := syscall.UTF16PtrFromString(fmt.Sprintf("Knitto Print Service%s - Control Panel", envChip()))
 
 	style := uint32(WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN | WS_CLIPSIBLINGS)
+
+	// Desired client area; AdjustWindowRectEx expands it to include the title bar
+	// and borders so no control gets clipped.
+	clientW := int32(544)
+	clientH := int32(452)
+	winRect := rect{Left: 0, Top: 0, Right: clientW, Bottom: clientH}
+	procAdjustWindowRectEx.Call(uintptr(unsafe.Pointer(&winRect)), uintptr(style), 0, 0)
+	winW := winRect.Right - winRect.Left
+	winH := winRect.Bottom - winRect.Top
+
+	sw, _, _ := procGetSystemMetrics.Call(0)
+	sh, _, _ := procGetSystemMetrics.Call(1)
+	winX := (int32(sw) - winW) / 2
+	winY := (int32(sh) - winH) / 2
 
 	hwnd, _, err := procCreateWindowExW.Call(
 		0,
@@ -225,7 +237,6 @@ func NewNativeControlPanel(port int, defaultPrinter string, cb GuiCallbacks) (*N
 		return nil, fmt.Errorf("gagal membuat native control panel window: %v", err)
 	}
 
-	// Create Segoe UI modern fonts
 	fontName, _ := syscall.UTF16PtrFromString("Segoe UI")
 	hFontRegular, _, _ := procCreateFontW.Call(
 		15, 0, 0, 0,
@@ -280,117 +291,93 @@ func (g *NativeControlPanel) createControl(className, text string, style uint32,
 }
 
 func (g *NativeControlPanel) createControls(hInst uintptr) {
-	// 1. Header Area
-	hTitle := g.createControl("STATIC", "Knitto Print Service (Windows Native GDI)", WS_CHILD|WS_VISIBLE|SS_LEFT, 20, 14, 470, 22, 0, hInst)
+	// 1. Header area
+	hTitle := g.createControl("STATIC", "Knitto Print Service", WS_CHILD|WS_VISIBLE|SS_LEFT, 20, 16, 504, 24, 0, hInst)
 	if g.hFontBold != 0 {
 		procSendMessageW.Call(hTitle, WM_SETFONT, g.hFontBold, 1)
 	}
 
-	statusText := fmt.Sprintf("● Status: ONLINE | Port HTTP: %d", g.Port)
-	g.HLabelStatus = g.createControl("STATIC", statusText, WS_CHILD|WS_VISIBLE|SS_LEFT, 20, 38, 470, 20, 0, hInst)
+	g.createControl("STATIC", "Windows Native GDI Print Server", WS_CHILD|WS_VISIBLE|SS_LEFT, 20, 42, 504, 18, 0, hInst)
 
-	prnText := fmt.Sprintf("🖨️ Terhubung ke: %s", g.CurrentPrinter)
-	g.HLabelPrinter = g.createControl("STATIC", prnText, WS_CHILD|WS_VISIBLE|SS_LEFT, 20, 60, 470, 20, 0, hInst)
+	statusText := fmt.Sprintf("● Status: ONLINE%s | Port HTTP: %d", envChip(), g.Port)
+	g.HLabelStatus = g.createControl("STATIC", statusText, WS_CHILD|WS_VISIBLE|SS_LEFT, 20, 66, 504, 18, 0, hInst)
 
-	// 2. GroupBox 1: Pengaturan Printer
-	hGrp1 := g.createControl("BUTTON", "  Pengaturan Printer Default  ", WS_CHILD|WS_VISIBLE|BS_GROUPBOX, 18, 88, 475, 138, 0, hInst)
+	prnText := fmt.Sprintf("Terhubung ke printer: %s", g.CurrentPrinter)
+	g.HLabelPrinter = g.createControl("STATIC", prnText, WS_CHILD|WS_VISIBLE|SS_LEFT, 20, 86, 504, 18, 0, hInst)
+
+	// 2. GroupBox 1: Pengaturan Printer Default
+	hGrp1 := g.createControl("BUTTON", " Pengaturan Printer Default ", WS_CHILD|WS_VISIBLE|BS_GROUPBOX, 16, 112, 512, 148, 0, hInst)
 	if g.hFontBold != 0 {
 		procSendMessageW.Call(hGrp1, WM_SETFONT, g.hFontBold, 1)
 	}
 
-	g.createControl("STATIC", "Daftar Printer Terpasang di Windows:", WS_CHILD|WS_VISIBLE|SS_LEFT, 32, 114, 440, 18, 0, hInst)
+	g.createControl("STATIC", "Daftar printer terpasang di Windows:", WS_CHILD|WS_VISIBLE|SS_LEFT, 32, 138, 480, 18, 0, hInst)
 
 	g.HComboPrinter = g.createControl(
 		"COMBOBOX", "",
 		WS_CHILD|WS_VISIBLE|WS_TABSTOP|WS_VSCROLL|CBS_DROPDOWNLIST,
-		32, 134, 445, 200,
+		32, 160, 480, 150,
 		uintptr(ID_GUI_COMBO_PRINTER),
 		hInst,
 	)
 
 	g.createControl(
-		"BUTTON", "💾 Jadikan Default",
+		"BUTTON", "Jadikan Default",
 		WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
-		32, 175, 135, 34,
+		32, 204, 230, 40,
 		uintptr(ID_GUI_BTN_SET_PRINTER),
 		hInst,
 	)
 
 	g.createControl(
-		"BUTTON", "📄 Tes Cetak",
+		"BUTTON", "Tes Cetak",
 		WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
-		172, 175, 110, 34,
+		282, 204, 230, 40,
 		uintptr(ID_GUI_BTN_TEST_PRINT),
 		hInst,
 	)
 
-	g.createControl(
-		"BUTTON", "👁️ FastReport Preview",
-		WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
-		288, 175, 189, 34,
-		uintptr(ID_GUI_BTN_PREVIEW),
-		hInst,
-	)
-
-	// 3. GroupBox 2: Pengaturan Port Server
-	hGrp2 := g.createControl("BUTTON", "  Pengaturan Jaringan & Port Server  ", WS_CHILD|WS_VISIBLE|BS_GROUPBOX, 18, 238, 475, 86, 0, hInst)
+	// 3. GroupBox 2: Pengaturan Jaringan & Port Server
+	hGrp2 := g.createControl("BUTTON", " Pengaturan Jaringan & Port Server ", WS_CHILD|WS_VISIBLE|BS_GROUPBOX, 16, 270, 512, 108, 0, hInst)
 	if g.hFontBold != 0 {
 		procSendMessageW.Call(hGrp2, WM_SETFONT, g.hFontBold, 1)
 	}
 
-	g.createControl("STATIC", "Nomor Port HTTP (tersimpan di config.json):", WS_CHILD|WS_VISIBLE|SS_LEFT, 32, 258, 440, 18, 0, hInst)
+	g.createControl("STATIC", "Nomor Port HTTP (tersimpan di config.json):", WS_CHILD|WS_VISIBLE|SS_LEFT, 32, 296, 480, 18, 0, hInst)
 
 	portStr := strconv.Itoa(g.Port)
 	g.HEditPort = g.createControl(
 		"EDIT", portStr,
 		WS_CHILD|WS_VISIBLE|WS_TABSTOP|WS_BORDER|ES_NUMBER|ES_LEFT,
-		32, 280, 85, 26,
+		32, 320, 90, 28,
 		uintptr(ID_GUI_EDIT_PORT),
 		hInst,
 	)
 
 	g.createControl(
-		"BUTTON", "💾 Simpan",
+		"BUTTON", "Simpan",
 		WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
-		125, 279, 80, 28,
+		132, 319, 90, 30,
 		uintptr(ID_GUI_BTN_SAVE_PORT),
 		hInst,
 	)
 
-	g.createControl("STATIC", "✓ Auto-Start: Selalu aktif di background saat Windows booting", WS_CHILD|WS_VISIBLE|SS_LEFT, 218, 284, 265, 20, 0, hInst)
+	g.createControl("STATIC", "Auto-Start: aktif saat Windows booting", WS_CHILD|WS_VISIBLE|SS_LEFT, 236, 324, 280, 18, 0, hInst)
 
-	// 4. Footer Actions (2 Baris Rapi)
-	// Baris 1: Template Management
+	// 4. Footer actions
 	g.createControl(
-		"BUTTON", "➕ Tambah / Upload Template (.json)",
+		"BUTTON", "Tambah / Upload Template (.json)",
 		WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
-		18, 338, 232, 36,
+		16, 392, 248, 40,
 		uintptr(ID_GUI_BTN_ADD_TEMPLATE),
 		hInst,
 	)
 
 	g.createControl(
-		"BUTTON", "📂 Buka Folder Template",
+		"BUTTON", "Buka Folder Template",
 		WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
-		260, 338, 233, 36,
+		280, 392, 248, 40,
 		uintptr(ID_GUI_BTN_OPEN_TEMPLATES),
-		hInst,
-	)
-
-	// Baris 2: Navigasi Web & Tray
-	g.createControl(
-		"BUTTON", "🌐 Buka Web Dashboard",
-		WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
-		18, 382, 232, 36,
-		uintptr(ID_GUI_BTN_OPEN_WEB),
-		hInst,
-	)
-
-	g.createControl(
-		"BUTTON", "⬇️ Sembunyikan ke Tray",
-		WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
-		260, 382, 233, 36,
-		uintptr(ID_GUI_BTN_HIDE),
 		hInst,
 	)
 }
@@ -431,7 +418,7 @@ func (g *NativeControlPanel) UpdatePrinter(printerName string) {
 	g.CurrentPrinter = printerName
 
 	if g.HLabelPrinter != 0 {
-		txt := fmt.Sprintf("🖨️ Terhubung ke: %s", printerName)
+		txt := fmt.Sprintf("Terhubung ke printer: %s", printerName)
 		txtW, _ := syscall.UTF16PtrFromString(txt)
 		procSetWindowTextW.Call(g.HLabelPrinter, uintptr(unsafe.Pointer(txtW)))
 		procInvalidateRect.Call(g.HLabelPrinter, 0, 1)
@@ -447,7 +434,7 @@ func (g *NativeControlPanel) UpdatePort(newPort int) {
 	g.Port = newPort
 
 	if g.HLabelStatus != 0 {
-		txt := fmt.Sprintf("● Status: ONLINE | Port HTTP: %d", newPort)
+		txt := fmt.Sprintf("● Status: ONLINE%s | Port HTTP: %d", envChip(), newPort)
 		txtW, _ := syscall.UTF16PtrFromString(txt)
 		procSetWindowTextW.Call(g.HLabelStatus, uintptr(unsafe.Pointer(txtW)))
 		procInvalidateRect.Call(g.HLabelStatus, 0, 1)
@@ -483,10 +470,6 @@ func (g *NativeControlPanel) handleCommand(cmdId uintptr) {
 		g.onSetPrinterClicked()
 	case ID_GUI_BTN_TEST_PRINT:
 		g.onTestPrintClicked()
-	case ID_GUI_BTN_PREVIEW:
-		if g.Callbacks.OnOpenPreview != nil {
-			go g.Callbacks.OnOpenPreview()
-		}
 	case ID_GUI_BTN_SAVE_PORT:
 		g.onSavePortClicked()
 	case ID_GUI_BTN_ADD_TEMPLATE:
@@ -494,10 +477,6 @@ func (g *NativeControlPanel) handleCommand(cmdId uintptr) {
 	case ID_GUI_BTN_OPEN_TEMPLATES:
 		if g.Callbacks.OnOpenTemplateFolder != nil {
 			g.Callbacks.OnOpenTemplateFolder()
-		}
-	case ID_GUI_BTN_OPEN_WEB:
-		if g.Callbacks.OnOpenWebDashboard != nil {
-			g.Callbacks.OnOpenWebDashboard()
 		}
 	case ID_GUI_BTN_HIDE:
 		g.Hide()
@@ -561,7 +540,7 @@ func (g *NativeControlPanel) onAddTemplateClicked() {
 				return
 			}
 			baseName := filepath.Base(destPath)
-			g.showMessageBox(fmt.Sprintf("✅ Berhasil menambahkan template baru!\n\nNama File: %s\nLokasi: %s\n\nTemplate langsung aktif dan siap digunakan untuk cetak.", baseName, destPath), "Upload Template Sukses", MB_OK|MB_ICONINFORMATION)
+			g.showMessageBox(fmt.Sprintf("Berhasil menambahkan template baru!\n\nNama File: %s\nLokasi: %s\n\nTemplate langsung aktif dan siap digunakan untuk cetak.", baseName, destPath), "Upload Template Sukses", MB_OK|MB_ICONINFORMATION)
 		}
 	}()
 }
@@ -640,20 +619,4 @@ func (g *NativeControlPanel) showMessageBox(text, caption string, uType uint32) 
 	txtW, _ := syscall.UTF16PtrFromString(text)
 	capW, _ := syscall.UTF16PtrFromString(caption)
 	procMessageBoxW.Call(g.Hwnd, uintptr(unsafe.Pointer(txtW)), uintptr(unsafe.Pointer(capW)), uintptr(uType))
-}
-
-// BringNativeGuiToFront finds and activates any existing GUI window on the desktop
-func BringNativeGuiToFront() bool {
-	clsW, _ := syscall.UTF16PtrFromString("KnittoPrintServiceGuiWindowClass")
-	titleW, _ := syscall.UTF16PtrFromString("Knitto Print Service - Control Panel")
-	hwnd, _, _ := procFindWindowW.Call(uintptr(unsafe.Pointer(clsW)), uintptr(unsafe.Pointer(titleW)))
-	if hwnd == 0 {
-		hwnd, _, _ = procFindWindowW.Call(uintptr(unsafe.Pointer(clsW)), 0)
-	}
-	if hwnd != 0 {
-		procShowWindow.Call(hwnd, uintptr(SW_SHOW))
-		procSetForegroundWindow.Call(hwnd)
-		return true
-	}
-	return false
 }
