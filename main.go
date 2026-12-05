@@ -72,7 +72,7 @@ func main() {
 
 	// 0. Opsi CLI: Uninstall service
 	if *uninstallFlag {
-		if _, running, _ := winapi.AcquireSingleInstance("Local\\KnittoPrintServiceMutexV2"); running {
+		if _, running, _ := winapi.AcquireSingleInstance("Local\\KnittoPrintServiceMutex"); running {
 			log.Fatalf("Service sedang berjalan. Klik kanan icon tray → Keluar / Stop Service, lalu jalankan -uninstall lagi.")
 		}
 		if err := winapi.UninstallService(); err != nil {
@@ -182,7 +182,7 @@ func main() {
 	}
 
 	// 4. Single-Instance Check
-	hMutex, isAlreadyRunning, err := winapi.AcquireSingleInstance("Local\\KnittoPrintServiceMutexV2")
+	hMutex, isAlreadyRunning, err := winapi.AcquireSingleInstance("Local\\KnittoPrintServiceMutex")
 	if err == nil && isAlreadyRunning {
 		fmt.Println("⚠️  Knitto Print Service sudah aktif di background!")
 		if !tray.BringNativeGuiToFront() {

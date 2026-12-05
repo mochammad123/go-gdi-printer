@@ -119,7 +119,7 @@ func runService(port int, enableTray bool, coord *shutdown.Coordinator) {
 	winapi.StartMemoryTrimmer(30 * time.Second)
 
 	fmt.Println("==================================================")
-	fmt.Println("🚀 Knitto Print Service v2 (Windows Native GDI)")
+	fmt.Println("🚀 Knitto Print Service (Windows Native GDI)")
 	fmt.Printf("📦 Mode Build         : %s\n", BuildMode)
 	fmt.Printf("📡 API Server berjalan di http://localhost:%d\n", port)
 	fmt.Printf("📦 Template Source    : %s (%s)\n", config.GetConfig().TemplateSource, templating.GetTemplateDir())

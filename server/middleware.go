@@ -46,7 +46,7 @@ func Recovery(next http.Handler) http.Handler {
 }
 
 // AuthMiddleware is a hook for authentication (JWT/API Key)
-// v2: empty implementation, ready for future auth implementation
+// Empty implementation — ready for future auth.
 func AuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// TODO: Implement JWT validation or API Key check
