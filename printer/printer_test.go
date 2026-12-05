@@ -170,3 +170,20 @@ func TestPrintRequest_GetData(t *testing.T) {
 func boolPtr(b bool) *bool {
 	return &b
 }
+
+func TestPrintRequest_HasInlineTemplate(t *testing.T) {
+	if (&PrintRequest{}).HasInlineTemplate() {
+		t.Fatal("expected false for empty request")
+	}
+	req := PrintRequest{TemplateJSONSnake: []byte(`{"name":"x","width_mm":80,"height_mm":30,"elements":[]}`)}
+	if !req.HasInlineTemplate() {
+		t.Fatal("expected true for template_json snake_case")
+	}
+}
+
+func TestPrintRequest_ParseInlineTemplate(t *testing.T) {
+	req := PrintRequest{TemplateJSONSnake: []byte(`not-json`)}
+	if _, err := req.ParseInlineTemplate(); err == nil {
+		t.Fatal("expected parse error")
+	}
+}

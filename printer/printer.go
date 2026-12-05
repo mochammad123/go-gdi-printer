@@ -1,6 +1,8 @@
 package printer
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -31,6 +33,7 @@ type PrintRequest struct {
 	AskOutputPathSnake  *bool          `json:"ask_output_path,omitempty"`
 	FallbackToPDFSnake  *bool          `json:"fallback_to_pdf,omitempty"`
 	DataSnake           []DocumentData `json:"data,omitempty"`
+	TemplateJSONSnake   json.RawMessage `json:"template_json,omitempty"`
 
 	// Backward compatibility: PascalCase
 	PrinterName    string         `json:"PrinterName,omitempty"`
@@ -49,6 +52,7 @@ type PrintRequest struct {
 	AskOutputPath  *bool          `json:"AskOutputPath,omitempty"`
 	FallbackToPDF  *bool          `json:"FallbackToPDF,omitempty"`
 	Data           []DocumentData `json:"Data,omitempty"`
+	TemplateJSON   json.RawMessage `json:"TemplateJSON,omitempty"`
 }
 
 // RequestError marks invalid caller input (mapped to HTTP 400 by the server).
@@ -176,6 +180,36 @@ func (r *PrintRequest) GetData() []DocumentData {
 	return r.Data
 }
 
+// GetTemplateJSON returns inline template JSON from the request body (designer / draft cetak).
+func (r *PrintRequest) GetTemplateJSON() json.RawMessage {
+	if r == nil {
+		return nil
+	}
+	if inlineTemplateJSONPresent(r.TemplateJSONSnake) {
+		return r.TemplateJSONSnake
+	}
+	return r.TemplateJSON
+}
+
+// HasInlineTemplate reports whether template_json was supplied and is non-empty.
+func (r *PrintRequest) HasInlineTemplate() bool {
+	return inlineTemplateJSONPresent(r.GetTemplateJSON())
+}
+
+// ParseInlineTemplate unmarshals and validates template_json from the request.
+func (r *PrintRequest) ParseInlineTemplate() (*templating.DocumentTemplate, error) {
+	tpl, err := templating.ParseTemplateJSON(r.GetTemplateJSON())
+	if err != nil {
+		return nil, NewRequestError("%s", err.Error())
+	}
+	return tpl, nil
+}
+
+func inlineTemplateJSONPresent(raw json.RawMessage) bool {
+	b := bytes.TrimSpace(raw)
+	return len(b) > 0 && !bytes.Equal(b, []byte("null"))
+}
+
 // GetOutputFile returns the requested output file path for PDF printing.
 func (r *PrintRequest) GetOutputFile() string {
 	if s := strings.TrimSpace(r.OutputFileSnake); s != "" {
@@ -252,7 +286,11 @@ func PrintWithResult(req *PrintRequest, targetPrinter string, templateName strin
 		spec = resolved
 	}
 
-	tpl, err := templating.LoadTemplateWithSpec(templateName, spec)
+	inlineJSON := json.RawMessage(nil)
+	if req != nil {
+		inlineJSON = req.GetTemplateJSON()
+	}
+	tpl, err := templating.ResolveTemplateFromRequest(templateName, inlineJSON, spec)
 	if err != nil {
 		return result, fmt.Errorf("gagal memuat template: %w", err)
 	}

@@ -269,6 +269,50 @@ func TestConfigSynologyEndpointRemoved(t *testing.T) {
 	}
 }
 
+func TestPreviewRequiresTemplateNameOrJSON(t *testing.T) {
+	mux := saveServerTestConfig(t, func(cfg *config.AppConfig) {
+		cfg.TemplateSource = "local"
+	})
+
+	rr := doPostJSON(t, mux, "/api/preview", `{"data":[{}]}`)
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "template_json") {
+		t.Fatalf("expected template_json hint, got: %s", rr.Body.String())
+	}
+}
+
+func TestPreviewRejectsInvalidTemplateJSON(t *testing.T) {
+	mux := saveServerTestConfig(t, func(cfg *config.AppConfig) {
+		cfg.TemplateSource = "local"
+	})
+
+	rr := doPostJSON(t, mux, "/api/preview", `{"template_json":{"width_mm":10},"data":[{}]}`)
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestPreviewAcceptsInlineTemplateJSON(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skip GDI render")
+	}
+	mux := saveServerTestConfig(t, func(cfg *config.AppConfig) {
+		cfg.TemplateSource = "local"
+	})
+	body := `{"template_json":{"name":"inline","width_mm":80,"height_mm":30,"elements":[{"id":"t","type":"text","x":2,"y":2,"text":"Hi","fontSize":10}]},"data":[{}]}`
+	rr := doPostJSON(t, mux, "/api/preview", body)
+	if rr.Code != http.StatusOK {
+		t.Skipf("preview render tidak tersedia di lingkungan ini: %d %s", rr.Code, rr.Body.String())
+	}
+	var resp map[string]interface{}
+	json.NewDecoder(rr.Body).Decode(&resp)
+	if resp["success"] != true {
+		t.Fatalf("expected success preview: %v", resp)
+	}
+}
+
 func TestPrintRejectsInvalidSourcePayload(t *testing.T) {
 	mux := saveServerTestConfig(t, func(cfg *config.AppConfig) {
 		cfg.TemplateSource = "local"

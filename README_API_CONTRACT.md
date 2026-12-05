@@ -179,12 +179,13 @@ curl.exe http://localhost:8367/api/templates
 
 Print one or more documents using a template.
 
-**Body fields** (all optional except `template_name`):
+**Body fields** (wajib salah satu: `template_name` **atau** `template_json`):
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `printer_name` | string | Target printer. If empty → Windows default printer. |
-| `template_name` | string | **Required.** Nama file template (dengan/tanpa `.json`). Mode `local`: boleh full path/UNC. Mode `synology`: nama file, boleh dengan subfolder remote (mis. `struk/cetak_struk_kasir`); path disk (drive/UNC/URL) ditolak `400`. |
+| `template_name` | string | Nama file template (dengan/tanpa `.json`). Mode `local`: boleh full path/UNC. Mode `synology`: nama file, boleh dengan subfolder remote (mis. `struk/cetak_struk_kasir`); path disk (drive/UNC/URL) ditolak `400`. Wajib jika `template_json` tidak dikirim. |
+| `template_json` | object | **Opsional (Print Layout Designer).** Objek template lengkap (sama seperti file `.json` export designer). Jika diisi, engine memakai JSON inline dan **tidak** memuat file disk/Synology untuk body template. Boleh dikirim bersama `template_name` untuk log/nama file PDF (nama inline mengikuti field `name` di JSON bila `template_name` kosong). Inventori resmi / integrasi NAS biasanya **tanpa** field ini. |
 | `template_source` | string | Override sumber template per-request: `"local"`, `"synology"`, atau dikosongkan (= mode standar dari config). Nilai lain → `400`. |
 | `environment` | string | Hanya saat `template_source: "synology"`: `"staging"` / `"production"` — harus sesuai environment build service. Kosong → environment build. Profil memilih base_url/base/template_path milik service (dibake saat build; kredensial tidak bisa dioverride payload). |
 | `template_dir` | string | Per-request template folder override. Mode `local`: path disk/UNC/mapped drive. Mode `synology`: subfolder remote di bawah `base` profil environment (mis. `imam/print-templates/struk`); kosong → folder default dari profil. Path disk (UNC/drive/URL) di mode synology ditolak `400`. |
@@ -200,8 +201,25 @@ Print one or more documents using a template.
 | `data` | array | Array of objects; each object is one document. Keys are interpolated into `{{Key}}` placeholders. |
 
 > PascalCase aliases are also accepted for backward compatibility:
-> `PrinterName`, `TemplateName` / `Template`, `TemplateDir`, `TemplateSource`, `Environment`, `Mode`, `PaperSize`, `Orientation`, `AutoHeight`, `AutoCut`, `OutputFile`, `OutputDir`, `AskOutputPath`, `FallbackToPDF`, `Data`.
+> `PrinterName`, `TemplateName` / `Template`, `TemplateDir`, `TemplateSource`, `Environment`, `Mode`, `PaperSize`, `Orientation`, `AutoHeight`, `AutoCut`, `OutputFile`, `OutputDir`, `AskOutputPath`, `FallbackToPDF`, `Data`, `TemplateJSON`.
 > snake_case wins when both are provided.
+
+**Example — draft dari Print Layout Designer (tanpa upload Synology):**
+
+```json
+{
+  "template_name": "layout_draft_80x30",
+  "template_json": {
+    "name": "Label Draft",
+    "width_mm": 80,
+    "height_mm": 30,
+    "elements": [
+      { "id": "el_1", "type": "text", "x": 2, "y": 2, "text": "{{roll_induk}}", "fontSize": 10 }
+    ]
+  },
+  "data": [{ "roll_induk": "IND-SAMPLE-001" }]
+}
+```
 
 **Example — label template with a repeated band (`dataKey: "data"`):**
 

@@ -3,6 +3,7 @@ package printer
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/png"
@@ -252,7 +253,11 @@ func generatePreviews(templateName string, spec templating.SourceSpec, documents
 		documents = []DocumentData{{}}
 	}
 
-	tpl, err := templating.LoadTemplateWithSpec(templateName, spec)
+	inlineJSON := json.RawMessage(nil)
+	if req != nil {
+		inlineJSON = req.GetTemplateJSON()
+	}
+	tpl, err := templating.ResolveTemplateFromRequest(templateName, inlineJSON, spec)
 	if err != nil {
 		return nil, fmt.Errorf("gagal memuat template: %w", err)
 	}

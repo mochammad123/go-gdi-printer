@@ -192,8 +192,8 @@ func registerRoutes(mux *http.ServeMux, cb ServerCallbacks) {
 		}
 
 		tplName := req.GetTemplateName()
-		if tplName == "" {
-			sendError(w, http.StatusBadRequest, "template_name wajib diisi! Harap cantumkan nama template di payload JSON (contoh: {\"template_name\": \"cetak_struk_kasir_8\"})")
+		if tplName == "" && !req.HasInlineTemplate() {
+			sendError(w, http.StatusBadRequest, "template_name atau template_json wajib diisi! Cantumkan nama file template atau kirim template_json lengkap dari designer.")
 			return
 		}
 
@@ -240,8 +240,8 @@ func registerRoutes(mux *http.ServeMux, cb ServerCallbacks) {
 		}
 
 		tplName := req.GetTemplateName()
-		if tplName == "" {
-			sendError(w, http.StatusBadRequest, "template_name wajib diisi! Harap cantumkan nama template di payload JSON (contoh: {\"template_name\": \"cetak_struk_kasir_8\"})")
+		if tplName == "" && !req.HasInlineTemplate() {
+			sendError(w, http.StatusBadRequest, "template_name atau template_json wajib diisi! Cantumkan nama file template atau kirim template_json lengkap dari designer.")
 			return
 		}
 
