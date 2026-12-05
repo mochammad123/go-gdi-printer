@@ -1,4 +1,4 @@
-# Knitto Print Service v2
+# Knitto Print Service
 
 Windows Native GDI Printing Service — System Tray + Native Control Panel + REST API
 
@@ -7,7 +7,7 @@ Windows Native GDI Printing Service — System Tray + Native Control Panel + RES
 - **Single Port with Auto-Fallback**: Config port → OS-assigned port (bind :0) → persist to config.json
 - **System Tray + Native Delphi-style GUI**: Lightweight background service with familiar Windows control panel (printer, port, test print)
 - **REST API**: Print, preview, printer/config/template management
-- **Template Engine**: JSON templates (v1 compatible), embedded fallback, local folder / UNC SMB / **Synology REST API (read-only)** sources
+- **Template Engine**: JSON templates, embedded fallback, local folder / UNC SMB / **Synology REST API (read-only)** sources
 - **Per-request Template Source Override**: `template_source` + `environment` + `template_dir` di payload `/api/print` & `/api/preview`; konfigurasi NAS (base_url, base, template_path) **dibake saat build** — `go build -tags staging` (staging, indikator `[STAGING]` di tray) atau `go build` (production, tanpa indikator); tidak bisa diubah via API
 - **Base64 PNG Preview API** (`POST /api/preview`): render WYSIWYG via GDI memory-DC untuk modal web/React
 - **GDI Printing**: Native Windows printing, auto-height (receipt), band/table rendering, multi-table (master + detail) dengan pergeseran Y otomatis
@@ -80,6 +80,62 @@ go build -ldflags="-H=windowsgui" -o print-service.exe .
 > `config/env_staging.go` / `config/env_production.go`, lalu build ulang.
 > Dua build tidak bisa jalan bersamaan di satu PC (single-instance mutex).
 
+## Lokasi file cetakan Synology (NAS)
+
+Template JSON bisa diambil dari **Synology File Station via REST API** (read-only:
+list + download). Lokasi folder di NAS **tidak** disimpan di `config.json`; nilai
+koneksi **dibake saat compile** per environment.
+
+### Di mana mengatur path
+
+| Build | File sumber | Fungsi |
+|-------|-------------|--------|
+| Production (default) | [`config/env_production.go`](config/env_production.go) | `BakedNAS()` |
+| Staging (`-tags staging`) | [`config/env_staging.go`](config/env_staging.go) | `BakedNAS()` |
+
+`BakedNAS()` mengembalikan tiga string:
+
+1. **`base_url`** — URL root API Synology (mis. `http://192.168.20.25:8101/`), dipakai untuk `directory/lists` dan `download`.
+2. **`base`** — nama volume/share Synology (mis. `Program_Holis`).
+3. **`template_path`** — **folder default** berisi file `.json` cetakan, relatif terhadap volume `base` (bukan path Windows).
+
+Contoh nilai saat ini di repo:
+
+| Environment | `template_path` (folder default di NAS) |
+|-------------|----------------------------------------|
+| Staging | `TESTING/Inventori Website/template-cetakan` |
+| Production | `imam/print-templates` |
+
+Ubah string di file environment yang sesuai, lalu **build ulang** binary. Tidak ada
+`POST /api/config/synology` — endpoint itu sudah dihapus.
+
+### Cara service memakai path
+
+- **`template_source: "synology"`** (di `config.json` atau `POST /api/config/template-source`):
+  service list/download template dari NAS.
+- **Folder aktif** = `template_path` profil environment, kecuali di-override per request:
+  - Payload `POST /api/print` / `POST /api/preview`: field **`template_dir`** =
+    subfolder tambahan di bawah volume `base` (mis. `imam/print-templates/struk`).
+    Kosong → pakai `template_path` dari profil.
+- **`template_name`**: nama file (mis. `label_kain_80x30.json`) atau path relatif di
+  dalam folder aktif (mis. `struk/cetak_struk_kasir`).
+- **`environment`** di payload (`staging` / `production`) harus **sama** dengan
+  environment binary; build production menolak `staging` dan sebaliknya.
+
+Cek konfigurasi yang terpasang: `GET /api/status` → objek `synology` (kedua profil +
+`template_source` / `template_dir` aktif). Detail API: [`README_API_CONTRACT.md`](README_API_CONTRACT.md).
+
+### Ringkas runtime vs build
+
+| Yang bisa di runtime (`config.json` / API) | Yang hanya lewat build (`env_*.go`) |
+|--------------------------------------------|-------------------------------------|
+| `template_source`: `local` atau `synology` | `base_url`, `base`, `template_path` default per environment |
+| `template_dir` override per request (subfolder NAS atau path lokal) | Environment aktif: production vs staging |
+| Port, default printer, PDF fallback | |
+
+Mode **local**: template dari folder disk / UNC (`template/` di samping exe, atau
+`template_dir` custom). Upload lewat `POST /api/templates/upload` hanya di mode local.
+
 ## Version Info exe
 
 Kedua build (staging & production) meng-embed `resource.syso` — berisi ikon
@@ -127,6 +183,7 @@ Cek versi/service dari jauh: `GET /api/status` mengembalikan
 | `-autostart <true/false>` | Enable/disable Windows auto-start |
 | `-portable` | Run in current folder (no auto-deploy) |
 | `-install` | Force install to %LocalAppData% |
+| `-uninstall` | Hapus auto-start, shortcut, folder instalasi |
 
 ## API
 
@@ -155,7 +212,8 @@ OS-assigned port if `8367` is taken — check `port` in `GET /api/status`).
 
 ## Template Format
 
-JSON templates compatible with v1 (`go-gdi-printer`). See `template/` folder for examples.
+Format template adalah JSON; contoh ada di folder `template/`. Kompatibel dengan
+skema yang dipakai editor **gdi-canvas-react** (repo terpisah).
 
 ## Architecture
 

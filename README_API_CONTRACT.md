@@ -1,6 +1,6 @@
-# Knitto Print Service v2 — API Contract
+# Knitto Print Service — API Contract
 
-REST API reference for Knitto Print Service v2. This document is the source of
+REST API reference for Knitto Print Service. This document is the source of
 truth for request/response shapes; see [`README.md`](README.md) for build, CLI,
 and architecture details.
 
@@ -106,7 +106,7 @@ curl.exe http://localhost:8367/api/status
 
 Payload sama dengan `/api/status` (plus daftar `endpoints`). Path lain yang
 tidak dikenal di-respons `404` dengan JSON standar, dan `/dashboard` juga
-mengembalikan JSON ini (v2 tidak menyediakan web dashboard).
+mengembalikan JSON ini (service tidak menyediakan web dashboard HTML).
 
 ```bash
 curl.exe http://localhost:8367/
@@ -576,7 +576,8 @@ curl.exe -X POST http://localhost:8367/api/preview \
 Satu objek per item `data[]`. Template multi-page A4 mengisi `pages` dengan beberapa string (satu PNG per halaman fisik).
 
 > Mode synology: template didownload dari NAS (cache 60s + fallback cache basi +
-> embedded). `/api/preview-window` (jendela preview native v1) tidak dipakai di v2.
+> embedded). Endpoint `/api/preview-window` (preview jendela native) tidak tersedia;
+> gunakan `POST /api/preview` (base64 PNG).
 
 ---
 
