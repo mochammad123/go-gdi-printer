@@ -4,7 +4,8 @@ package main
 
 import (
 	"embed"
-	"print-service/engine"
+
+	"print-service/templating"
 )
 
 //go:embed assets/*
@@ -14,6 +15,6 @@ var embeddedAssetsFS embed.FS
 const BuildMode = "Pisah / External Templates (No-Bundle)"
 
 func initEmbedded() {
-	engine.RegisterEmbeddedTemplates(nil, "")
-	engine.RegisterEmbeddedAssets(embeddedAssetsFS)
+	templating.RegisterEmbeddedTemplates(nil, "")
+	templating.RegisterEmbeddedAssets(embeddedAssetsFS)
 }

@@ -1,6 +1,4 @@
-# ==========================================
-# Golang Binaries & Executables
-# ==========================================
+# Binaries
 *.exe
 *.exe~
 *.dll
@@ -8,14 +6,16 @@
 *.dylib
 print-service.exe
 
-# Build & Release Output Directories
+# Build output
 build/
 dist/
 bin/
 out/
 release/
+*.syso
+!resource.syso
 
-# Compressed Archives
+# Compressed archives
 *.zip
 *.tar
 *.tar.gz
@@ -23,72 +23,54 @@ release/
 *.rar
 *.7z
 
-# Go Test Artifacts & Coverage
+# Go test artifacts
 *.test
 *.out
 *.prof
-
-# Go Architecture & Object files
 *.o
 *.a
 
-# ==========================================
-# Logs & Temporary Files
-# ==========================================
-*.log
-err.log
-out.log
-*.tmp
-temp/
-tmp/
-
-# ==========================================
-# Environment & Secret Files
-# ==========================================
-.env
-.env.*
-!.env.example
-*.pem
-*.key
-
-# ==========================================
-# IDE & Code Editors
-# ==========================================
-# VS Code
+# IDE
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
 *.code-workspace
-
-# JetBrains / GoLand
 .idea/
 *.iml
-
-# Eclipse / Sublime / Vim
-.project
-.classpath
-.settings/
 *.sublime-project
 *.sublime-workspace
 *.swp
 *.swo
 *~
 
-# ==========================================
-# Operating System Artifacts
-# ==========================================
-# Windows
+# OS
+.DS_Store
 Thumbs.db
-Thumbs.db:encryptable
-ehthumbs.db
-ehthumbs_vista.db
 Desktop.ini
 $RECYCLE.BIN/
 
-# macOS
-.DS_Store
-.AppleDouble
-.LSOverride
-._*
+# Logs
+*.log
+stderr.txt
+stdout.txt
+err.log
+out.log
+*.tmp
+temp/
+tmp/
+
+# Config (runtime)
+config.json
+config.json.local
+
+# Test output
+test_out.txt
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key

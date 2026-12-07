@@ -4,7 +4,8 @@ package main
 
 import (
 	"embed"
-	"print-service/engine"
+
+	"print-service/templating"
 )
 
 //go:embed template/*.json
@@ -17,6 +18,6 @@ var embeddedAssetsFS embed.FS
 const BuildMode = "Full Bundle (Embedded Templates)"
 
 func initEmbedded() {
-	engine.RegisterEmbeddedTemplates(embeddedTemplatesFS, "template")
-	engine.RegisterEmbeddedAssets(embeddedAssetsFS)
+	templating.RegisterEmbeddedTemplates(embeddedTemplatesFS, "template")
+	templating.RegisterEmbeddedAssets(embeddedAssetsFS)
 }

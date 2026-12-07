@@ -22,8 +22,9 @@ var (
 	procDeleteDC           = modGdi32Icon.NewProc("DeleteDC")
 	procDeleteObject       = modGdi32Icon.NewProc("DeleteObject")
 
-	procCreateIconIndirect = modUser32.NewProc("CreateIconIndirect")
-	procDestroyIcon        = modUser32.NewProc("DestroyIcon")
+	modUser32Icon = syscall.NewLazyDLL("user32.dll")
+	procCreateIconIndirect = modUser32Icon.NewProc("CreateIconIndirect")
+	procDestroyIcon        = modUser32Icon.NewProc("DestroyIcon")
 )
 
 type ICONINFO struct {
